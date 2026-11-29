@@ -26,6 +26,7 @@ test('dark theme expands from the button and contracts back, with pointer and mo
   let count = 0;
   for (const width of [390, 768, 1440]) {
     await browser.call('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: width === 390 });
+    await ui(width < 1100 ? `!!document.querySelector('[aria-label="Open navigation"]')?.checkVisibility()` : `!!document.querySelector('nav [data-lesson]')?.checkVisibility()`);
     for (const enteringDark of [true, false]) {
       if (width === 768 && enteringDark) {
         await browser.call('Page.bringToFront');
@@ -52,7 +53,7 @@ test('dark theme expands from the button and contracts back, with pointer and mo
       assert.equal(enteringDark ? start[0] : end[0], 0, 'The dark circle must start or finish at the button');
       const full = enteringDark ? end : start;
       assert.ok(full[0] >= Math.hypot(full[1], state.height - full[2]), 'The full circle must reach the bottom-left corner');
-      assert.ok(Math.abs(full[1] - state.buttonX) < 1 && Math.abs(full[2] - state.buttonY) < 1, 'Circle origin must remain at the theme button');
+      assert.ok(Math.abs(full[1] - state.buttonX) < 1 && Math.abs(full[2] - state.buttonY) < 1, `Circle origin must remain at the theme button: ${JSON.stringify({width,full,buttonX:state.buttonX,buttonY:state.buttonY})}`);
       assert.ok(enteringDark ? state.newLayer > state.oldLayer : state.oldLayer > state.newLayer, 'The dark snapshot must be above the light snapshot in both directions');
       assert.equal(state.cursor, 'pointer', 'Theme button should show a pointer cursor');
       const shot = await browser.call('Page.captureScreenshot', { format: 'png' });

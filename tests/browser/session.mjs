@@ -75,7 +75,10 @@ export async function withApp(run) {
       await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
       await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`, 'Trace did not finish');
     };
-    const chooseLesson = value => click(`nav[aria-label="Data Structures"] [data-lesson="${value}"]`);
+    const chooseLesson = async value => {
+      if (await browser.evaluate(`!document.querySelector('[data-lesson="${value}"]')?.checkVisibility()`)) await click('[aria-label="Open navigation"]');
+      return click(`[data-lesson="${value}"]`);
+    };
     await run({ browser, ui, click, select, chooseLesson, input, finish, url: `http://127.0.0.1:${port}` });
     assert.deepEqual(browser.errors, [], 'Unexpected browser runtime exceptions');
   } finally {

@@ -55,12 +55,13 @@ await withApp(async ({ browser, ui, click, select, chooseLesson }) => {
       writeFileSync(`.local/ui-review/complexity-${width}-${dark ? 'dark' : 'light'}.png`, Buffer.from(analysis.data, 'base64'));
       await click('[data-panel="complexity"] > summary');
       await browser.evaluate('window.scrollTo(0, 0)');
-      await click('[aria-label="Collapse navigation"]');
-      await wait(350);
-      const compact = await browser.call('Page.captureScreenshot', { format: 'png' });
-      writeFileSync(`.local/ui-review/collapsed-${width}-${dark ? 'dark' : 'light'}.png`, Buffer.from(compact.data, 'base64'));
-      await click('[aria-label="Expand navigation"]');
-      await wait(350);
+      if (width < 1100) {
+        await click('[aria-label="Open navigation"]');
+        await wait(250);
+        const navigation = await browser.call('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(`.local/ui-review/navigation-${width}-${dark ? 'dark' : 'light'}.png`, Buffer.from(navigation.data, 'base64'));
+        await click('[aria-label="Close navigation"]');
+      }
       if (width === 1440) {
         await browser.evaluate(`document.querySelector('[data-panel="learning-tools"]').scrollIntoView({ block: 'center', behavior: 'instant' })`);
         await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });

@@ -3,35 +3,78 @@ import assert from 'node:assert/strict';
 import { withApp } from './session.mjs';
 import { wait } from './browser.mjs';
 
-test('structure navigation collapses and expands without losing lesson access or selection', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, chooseLesson }) => {
-  await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  const before = await browser.evaluate(`({ width: document.querySelector('nav[aria-label="Data Structures"]').getBoundingClientRect().width, left: document.querySelector('main').getBoundingClientRect().left })`);
-  await click('[aria-label="Collapse navigation"]');
-  await wait(350);
-  const compact = await browser.evaluate(`({ width: document.querySelector('nav[aria-label="Data Structures"]').getBoundingClientRect().width, left: document.querySelector('main').getBoundingClientRect().left, labels: [...document.querySelectorAll('[data-lesson] span')].some(span => span.checkVisibility()), buttons: [...document.querySelectorAll('[data-lesson]')].filter(button => button.checkVisibility()).length })`);
-  assert.ok(compact.width < before.width && compact.left < before.left, 'Collapsing must give space back to the workspace');
-  assert.equal(compact.labels, false);
-  assert.equal(compact.buttons, 8, 'Desktop icon navigation must remain usable');
-  await chooseLesson('graph');
-  await ui(`document.querySelector('[data-lesson="graph"]').getAttribute('aria-current') === 'page'`);
-  await browser.evaluate(`document.querySelector('[aria-label="Expand navigation"]').focus()`);
-  await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
-  await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-  await ui(`!!document.querySelector('[aria-label="Collapse navigation"]')`);
-  assert.equal(await browser.evaluate(`document.querySelector('[data-lesson="graph"] span').checkVisibility()`), true);
-  assert.equal(await browser.evaluate(`document.querySelector('[data-lesson="graph"]').getAttribute('aria-current')`), 'page');
-  await browser.call('Emulation.setDeviceMetricsOverride', { width: 390, height: 1000, deviceScaleFactor: 1, mobile: true });
-  await click('[aria-label="Collapse navigation"]');
-  assert.equal(await browser.evaluate(`[...document.querySelectorAll('[data-lesson]')].some(button => button.checkVisibility())`), false, 'Narrow navigation should tuck away');
-  assert.equal(await browser.evaluate(`document.querySelector('[aria-label="Expand navigation"]').checkVisibility()`), true);
-  await click('[aria-label="Expand navigation"]');
+test('desktop structure navigation is centered between corner controls without a sidebar', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, chooseLesson }) => {
+  await browser.call('Emulation.setDeviceMetricsOverride', {width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+  const nav='nav[aria-label="Data Structures"]';
+  assert.equal(await browser.evaluate(`document.querySelectorAll('${nav} [data-lesson]').length`),8);
+  assert.equal(await browser.evaluate(`[...document.querySelectorAll('${nav} [data-lesson] span')].filter(e=>e.checkVisibility()).length`),8,'Every desktop navigation item must have a visible label');
+  assert.equal(await browser.evaluate(`document.querySelectorAll('.structure-rail').length`),0,'The sidebar must be removed');
+  const layout=await browser.evaluate(`(() => { const brand=document.querySelector('.app-brand').getBoundingClientRect(), theme=document.querySelector('button[aria-label*="theme"]').getBoundingClientRect(), nav=document.querySelector('${nav}').getBoundingClientRect(); return {brandLeft:brand.left,themeRight:theme.right,navCenter:nav.left+nav.width/2,width:document.documentElement.clientWidth,gutter:parseFloat(getComputedStyle(document.querySelector('.workspace-shell')).paddingLeft)}; })()`);
+  assert.ok(layout.brandLeft<=24 && layout.themeRight>=layout.width-24);
+  assert.ok(Math.abs(layout.navCenter-layout.width/2)<=2);
+  assert.equal(layout.gutter,0,'The removed sidebar must not reserve workspace width');
   await chooseLesson('queue');
-  await ui(`document.querySelector('h1').textContent === 'Queues'`);
-  assert.ok(await browser.evaluate(`document.documentElement.scrollWidth <= innerWidth`));
-  await browser.call('Emulation.setDeviceMetricsOverride', { width: 768, height: 480, deviceScaleFactor: 1, mobile: false });
-  await ui(`document.querySelector('nav[aria-label="Data Structures"]').getBoundingClientRect().bottom <= innerHeight`, 'The rail must fit after its resize transition');
-  await browser.evaluate(`document.querySelector('[data-lesson="graph"]').focus()`);
-  assert.ok(await browser.evaluate(`(() => { const r = document.querySelector('[data-lesson="graph"]').getBoundingClientRect(); const toggle = document.querySelector('[aria-label="Collapse navigation"]').getBoundingClientRect(); return r.bottom <= innerHeight && toggle.top >= 0 && getComputedStyle(document.activeElement).outlineStyle === 'solid'; })()`), 'Short screens must retain visible focus and the collapse control');
+  await ui(`document.querySelector('h1')?.textContent==='Queues'`);
+  await click('[data-action="try-example"]');
+  await ui(`!!document.querySelector('[aria-label="Execution step"]')`);
+  await chooseLesson('graph');
+  await ui(`document.querySelector('h1')?.textContent==='Graphs' && !!document.querySelector('[data-action="try-example"]')`);
+  await browser.call('Page.bringToFront');
+  await browser.evaluate(`document.querySelector('${nav} [data-lesson="graph"]').focus()`);
+  for(const [key,code] of [['Home',36],['ArrowRight',39],['Enter',13]]) {
+    await browser.call('Input.dispatchKeyEvent',{type:'keyDown',key,code:key,windowsVirtualKeyCode:code,...(key==='Enter'?{text:'\r',unmodifiedText:'\r'}:{})});
+    await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key,code:key,windowsVirtualKeyCode:code});
+  }
+  await ui(`document.querySelector('h1')?.textContent==='Singly Linked List'`);
+  assert.equal(await browser.evaluate(`document.querySelector('${nav} [data-lesson="singly_linked_list"]').getAttribute('aria-current')`),'page');
+}));
+
+test('mobile hamburger opens a modal popup with touch, keyboard, focus protection and backdrop dismissal', {timeout:60000}, async () => withApp(async ({browser,ui,click}) => {
+  await browser.call('Emulation.setDeviceMetricsOverride',{width:390,height:900,deviceScaleFactor:1,mobile:true});
+  const toggle='button[aria-label="Open navigation"]';
+  await ui(`!!document.querySelector('${toggle}')?.checkVisibility()`);
+  assert.ok(await browser.evaluate(`!!document.querySelector('${toggle}')?.checkVisibility()`),'A hamburger control must replace narrow header navigation');
+  assert.equal(await browser.evaluate(`document.querySelector('${toggle}').getAttribute('aria-expanded')`),'false');
+  assert.equal(await browser.evaluate(`[...document.querySelectorAll('[data-lesson]')].some(e=>e.checkVisibility())`),false);
+  await browser.call('Page.bringToFront');
+  await browser.evaluate(`document.querySelector('${toggle}').focus()`);
+  await browser.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
+  await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await ui(`document.querySelector('${toggle}').getAttribute('aria-expanded')==='true' && document.activeElement.dataset.lesson==='dynamic_array'`);
+  assert.ok(await browser.evaluate(`!!document.querySelector('dialog[open]')?.matches(':modal')`),'Hamburger navigation must open a modal popup');
+  assert.equal(await browser.evaluate(`document.querySelector('dialog[open]').parentElement===document.body`),true,'The popup must escape header clipping and stacking');
+  await browser.evaluate(`document.querySelector('button[aria-label*="theme"]').focus()`);
+  assert.equal(await browser.evaluate(`!!document.activeElement.closest('dialog[open]')`),true,'Background controls must not take focus while the popup is open');
+  assert.equal(await browser.evaluate(`[...document.querySelectorAll('[data-lesson]')].filter(e=>e.checkVisibility()&&e.querySelector('span').checkVisibility()).length`),8);
+  await browser.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  await ui(`document.querySelector('${toggle}').getAttribute('aria-expanded')==='false' && document.activeElement===document.querySelector('${toggle}')`);
+  await click(toggle);
+  await ui(`document.activeElement.dataset.lesson==='dynamic_array'`);
+  await browser.call('Input.dispatchKeyEvent',{type:'keyDown',key:'End',code:'End',windowsVirtualKeyCode:35});
+  await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'End',code:'End',windowsVirtualKeyCode:35});
+  assert.equal(await browser.evaluate('document.activeElement.dataset.lesson'),'graph');
+  await browser.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'});
+  await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await ui(`document.querySelector('h1')?.textContent==='Graphs' && document.querySelector('${toggle}').getAttribute('aria-expanded')==='false'`);
+  await click(toggle);
+  await ui(`document.activeElement.dataset.lesson==='graph'`);
+  await browser.call('Input.dispatchMouseEvent',{type:'mousePressed',x:5,y:5,button:'left',clickCount:1});
+  await browser.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:5,y:5,button:'left',clickCount:1});
+  await ui(`document.querySelector('${toggle}').getAttribute('aria-expanded')==='false'`);
+  await browser.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  const point=await browser.evaluate(`(()=>{const r=document.querySelector('${toggle}').getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};})()`);
+  await browser.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+  await browser.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await ui(`!!document.querySelector('dialog[open]')`,'A real touch tap must open the popup');
+  await click('[aria-label="Close navigation"]');
+  await ui(`document.body.style.overflow!=='hidden'`,'Closing must restore background scrolling');
+  assert.equal(await browser.evaluate(`document.body.style.overflow==='hidden'`),false,'Closing must restore background scrolling');
+  await browser.call('Emulation.setDeviceMetricsOverride',{width:320,height:480,deviceScaleFactor:1,mobile:true});
+  await click(toggle);
+  await ui(`!!document.querySelector('dialog[open]')?.matches(':modal')`);
+  const geometry=await browser.evaluate(`(() => { const menu=document.querySelector('#structure-lessons').getBoundingClientRect(); return {fits:menu.left>=0&&menu.right<=innerWidth&&menu.bottom<=innerHeight,overflow:document.documentElement.scrollWidth>innerWidth,targets:[...document.querySelectorAll('[data-lesson]')].every(e=>e.getBoundingClientRect().height>=44)}; })()`);
+  assert.deepEqual(geometry,{fits:true,overflow:false,targets:true});
 }));
 
 test('Learning Tools is a normal section and Python toggles from the canvas title bar', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click }) => {
@@ -81,8 +124,8 @@ test('section and experiment hover movement is smooth, stable, and respects redu
   assert.ok(await browser.evaluate(`(() => { const s = document.querySelector('[data-panel="learning-tools"]'); return Math.abs(s.getBoundingClientRect().top - s.closest('.hover-lift').getBoundingClientRect().top) < .1 && getComputedStyle(document.querySelector('[data-experiment] .card-arrow')).translate === 'none'; })()`), 'Reduced motion must remove hover travel');
 }));
 
-test('left structure rail and modern menus remain accessible and complexity stays concise', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click }) => {
-  assert.equal(await browser.evaluate(`document.querySelectorAll('nav[aria-label="Data Structures"] button[data-lesson]').length`), 8, 'All structures need a dedicated left rail');
+test('header navigation and modern menus remain accessible and complexity stays concise', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click }) => {
+  assert.equal(await browser.evaluate(`document.querySelectorAll('nav[aria-label="Data Structures"] button[data-lesson]').length`), 8, 'All structures must remain available in header navigation');
   await click('[data-panel="custom-setup"] > summary');
   await click('[aria-label="Operation"]');
   await ui(`!!document.querySelector('[role="listbox"]')`);
@@ -111,13 +154,20 @@ test('left structure rail and modern menus remain accessible and complexity stay
   assert.equal(await browser.evaluate(`document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('COMPLETED')`), true, 'Selecting an operation must not submit the form');
   for (const [width, height] of [[390, 1000], [768, 1000], [1440, 1000], [768, 480]]) {
     await browser.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width === 390 });
+    await ui(width < 1100 ? `!!document.querySelector('[aria-label="Open navigation"]')?.checkVisibility()` : `!!document.querySelector('nav [data-lesson]')?.checkVisibility()`);
+    if (width < 1100) {
+      await click('[aria-label="Open navigation"]');
+      await ui(`!!document.querySelector('dialog[open]')?.matches(':modal')`);
+    }
+    const navigationGeometry = await browser.evaluate(`(() => { const r=document.querySelector('#structure-lessons').getBoundingClientRect(); return {left:r.left,right:r.right,bottom:r.bottom,viewportWidth:innerWidth,viewportHeight:innerHeight,targets:[...document.querySelectorAll('[data-lesson]')].every(button=>button.getBoundingClientRect().height>=44)}; })()`);
+    assert.ok(navigationGeometry.left>=0 && navigationGeometry.right<=navigationGeometry.viewportWidth && navigationGeometry.bottom<=navigationGeometry.viewportHeight && navigationGeometry.targets, `Navigation must fit and retain usable targets: ${JSON.stringify(navigationGeometry)}`);
+    if (width < 1100) await click('[aria-label="Close navigation"]');
     await click('[aria-label="Operation"]');
     const geometry = await browser.evaluate(`(() => {
       const menu = document.querySelector('[role="listbox"]').getBoundingClientRect();
-      const rail = document.querySelector('nav[aria-label="Data Structures"]').getBoundingClientRect();
-      return { fits: menu.left >= 0 && menu.right <= innerWidth && menu.top >= 0 && menu.bottom <= innerHeight, left: rail.left >= 0 && rail.right < innerWidth / 2, targets: [...document.querySelectorAll('[data-lesson]')].every(button => button.getBoundingClientRect().height >= 44), overflow: document.documentElement.scrollWidth > innerWidth };
+      return { fits: menu.left >= 0 && menu.right <= innerWidth && menu.top >= 0 && menu.bottom <= innerHeight, overflow: document.documentElement.scrollWidth > innerWidth };
     })()`);
-    assert.deepEqual(geometry, { fits: true, left: true, targets: true, overflow: false }, `Menu/rail geometry at ${width}×${height}`);
+    assert.deepEqual(geometry, { fits: true, overflow: false }, `Menu geometry at ${width}×${height}`);
     await click('[aria-label="Operation"]');
   }
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });

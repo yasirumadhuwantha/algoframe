@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Dropdown } from '../web/components/Dropdown';
 import { StructureNav } from '../web/components/StructureNav';
 import { HoverLift } from '../web/components/HoverLift';
+import { GitHubLink } from '../web/components/GitHubLink';
 import { Asterisk, ArrowRight, BookOpen, Brain, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
 import { LearningCanvas } from '../web/components/LearningCanvas';
@@ -37,7 +38,6 @@ export default function App() {
   const [speed, setSpeed] = useState<0.5 | 1 | 2>(1);
   const [isDefined, setIsDefined] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const [navigationCollapsed, setNavigationCollapsed] = useState(() => readPreference('navigationCollapsed') === 'true');
   const [showComparison, setShowComparison] = useState(false);
   const [mode, setMode] = useState<ExperienceMode>('learn');
   const modeRef = useRef(mode); modeRef.current = mode;
@@ -61,7 +61,6 @@ export default function App() {
     document.documentElement.classList.toggle('dark', dark);
     writePreference('theme', dark ? 'dark' : 'light');
   }, [dark]);
-  useEffect(() => { writePreference('navigationCollapsed', String(navigationCollapsed)); }, [navigationCollapsed]);
   useEffect(() => { writePreference('lesson', lesson.id); }, [lesson.id]);
   useEffect(() => {
     const header = headerRef.current;
@@ -241,25 +240,23 @@ export default function App() {
     definitionMode={definitionMode} onDefinitionMode={chooseDefinition} isDefined={isDefined}
     onResetDefinition={reset} loading={loading} onRun={run} />;
 
-  return <div data-nav-collapsed={navigationCollapsed} className="app-surface min-h-screen text-slate-950 dark:text-slate-50">
+  return <div className="app-surface min-h-screen text-slate-950 dark:text-slate-50">
     <header ref={headerRef} className="app-header sticky top-0 z-30 border-b">
-      <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <a href="#workspace" className="flex items-center gap-3 font-display text-[24px] font-bold tracking-tight sm:text-[28px]">
+      <div className="header-layout">
+        <a href="#workspace" className="app-brand flex items-center gap-3 font-display text-[24px] font-bold tracking-tight sm:text-[28px]">
           <span className="algo-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14"><Asterisk size={32} /></span>AlgoFrame
         </a>
-        <div className="flex items-center gap-2">
-          <button type="button" className="play-icon" onClick={toggleTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
-            {dark ? <Sun size={24} /> : <Moon size={24} />}
-          </button>
-        </div>
+        <StructureNav current={lesson.id} onChoose={chooseLesson} />
+        <button type="button" className="play-icon header-theme" onClick={toggleTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
+          {dark ? <Sun size={24} /> : <Moon size={24} />}
+        </button>
       </div>
       {isDefined && <PlaybackBar key={executionId} trace={trace} stepIndex={stepIndex} playing={playing} loading={loading}
         locked={!!prediction} frames={frames} onNavigate={navigate} onToggle={togglePlayback} />}
     </header>
 
-    <StructureNav current={lesson.id} onChoose={chooseLesson} collapsed={navigationCollapsed} onToggle={() => setNavigationCollapsed(value => !value)} />
     <div className="workspace-shell">
-    <main id="workspace" className="mx-auto max-w-[1280px] scroll-mt-40 space-y-5 px-4 py-6 sm:px-6">
+    <main id="workspace" className="mx-auto max-w-[1280px] scroll-mt-40 space-y-5 px-4 pt-6 pb-24 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div key={lesson.id} className="lesson-entrance">
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{lesson.title}</h1>
@@ -360,5 +357,6 @@ export default function App() {
       </section></HoverLift>
     </main>
     </div>
+    <GitHubLink />
   </div>;
 }
