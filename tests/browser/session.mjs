@@ -25,10 +25,43 @@ export async function withApp(run) {
     browser = await openBrowser();
     await browser.call('Page.navigate', { url: `http://127.0.0.1:${port}` });
     const ui = async (expression, message) => until(() => browser.evaluate(`Boolean(${expression})`), message);
-    await ui(`!!document.querySelector('[aria-label="Algorithm visualization"]')`, 'Initial canvas did not load');
+    try {
+      await ui(`!!document.querySelector('[aria-label="Algorithm visualization"]')`, 'Initial canvas did not load');
+    } catch (error) {
+      const state = await browser.evaluate(`JSON.stringify({ ready: document.readyState, rootChildren: document.querySelector('#root')?.childElementCount, alert: document.querySelector('[role="alert"]')?.textContent, resources: performance.getEntriesByType('resource').slice(-8).map(entry => ({ path: new URL(entry.name).pathname, end: Math.round(entry.responseEnd) })) })`);
+      error.message += ` (${state})`;
+      throw error;
+    }
+    const reveal = async selector => {
+      await ui(`!!document.querySelector(${JSON.stringify(selector)})`, `Control missing: ${selector}`);
+      await browser.evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        let parent = element.parentElement;
+        if (element.tagName === 'SUMMARY' && parent?.tagName === 'DETAILS') parent = parent.parentElement;
+        const ancestors = [];
+        for (let detail = parent?.closest('details'); detail; detail = detail.parentElement?.closest('details')) ancestors.unshift(detail);
+        for (const detail of ancestors) if (!detail.open) detail.querySelector(':scope > summary').click();
+      })()`);
+    };
     const click = async selector => {
-      await ui(`!!document.querySelector(${JSON.stringify(selector)}) && !document.querySelector(${JSON.stringify(selector)}).disabled`, `Control unavailable: ${selector}`);
+      await reveal(selector);
+      await ui(`!document.querySelector(${JSON.stringify(selector)}).matches(':disabled')`, `Control unavailable: ${selector}`);
       return browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    };
+    const select = async (selector, value) => {
+      await reveal(selector);
+      await ui(`!document.querySelector(${JSON.stringify(selector)}).matches(':disabled')`, `Selector unavailable: ${selector}`);
+      if (await browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute('role') === 'combobox'`)) {
+        await click(selector);
+        const menuId = await browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-controls')`);
+        await click(`[id="${menuId}"] [role="option"][data-value="${value}"]:not([aria-disabled="true"])`);
+        return;
+      }
+      await browser.evaluate(`(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(element, ${JSON.stringify(value)});
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
     };
     const input = (selector, value) => browser.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
@@ -42,7 +75,8 @@ export async function withApp(run) {
       await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
       await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`, 'Trace did not finish');
     };
-    await run({ browser, ui, click, input, finish, url: `http://127.0.0.1:${port}` });
+    const chooseLesson = value => click(`nav[aria-label="Data Structures"] [data-lesson="${value}"]`);
+    await run({ browser, ui, click, select, chooseLesson, input, finish, url: `http://127.0.0.1:${port}` });
     assert.deepEqual(browser.errors, [], 'Unexpected browser runtime exceptions');
   } finally {
     if (browser) await browser.close();

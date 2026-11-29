@@ -50,6 +50,11 @@ class ServerSmokeTests(unittest.TestCase):
                     html = response.read().decode()
                     self.assertIn('id="root"', html)
                     self.assertIn("AlgoFrame", html)
+                    self.assertIn('rel="icon"', html)
+                with urlopen(base + "/favicon.svg", timeout=10) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers.get_content_type(), "image/svg+xml")
+                    self.assertIn("<svg", response.read().decode())
                 if script == "dev":
                     with urlopen(base + "/src/main.tsx", timeout=20) as response:
                         self.assertEqual(response.status, 200)

@@ -118,9 +118,6 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
           <span className="truncate font-mono text-xs font-semibold text-slate-800 dark:text-slate-100">
             {filename}
           </span>
-          <span className="rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-700 dark:border-cyan-800/80 dark:bg-cyan-950/70 dark:text-cyan-300">
-            Active Line
-          </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -165,7 +162,7 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
 
       {/* Code Lines */}
       {isOpen && (
-        <div className={`${sidePanel ? 'max-h-[500px] lg:max-h-[580px]' : 'max-h-[340px]'} overflow-auto bg-white py-2 font-mono text-[13px] leading-6 dark:bg-slate-950/60`}>
+        <div className={`${sidePanel ? 'max-h-[500px] lg:max-h-[580px]' : 'max-h-[340px]'} overflow-auto bg-white py-2 font-mono text-sm leading-6 dark:bg-slate-950/60`}>
           {lines.map((line, index) => {
             const lineNumber = index + 1;
             const isActive = lineNumber === activeLine;
@@ -189,13 +186,13 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
                   }`}
                 >
                   {isActive && (
-                    <span className="text-[10px]" aria-hidden="true">
+                    <span className="text-[12px]" aria-hidden="true">
                       ▶
                     </span>
                   )}
                   <span>{lineNumber}</span>
                 </span>
-                <pre className="whitespace-pre font-mono text-[13px]">
+                <pre className="whitespace-pre font-mono text-sm">
                   {renderTokenizedLine(line)}
                 </pre>
               </div>

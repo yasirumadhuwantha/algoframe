@@ -38,7 +38,13 @@ export async function openBrowser() {
       response.error ? callback.reject(new Error(JSON.stringify(response.error))) : callback.resolve(response.result);
     };
     const call = (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++sequence; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params }));
+      const id = ++sequence;
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Browser command timed out: ${method}${method === 'Runtime.evaluate' ? ` (${params.expression.slice(0, 100)})` : ''}`)); }, 10000);
+      pending.set(id, {
+        resolve: result => { clearTimeout(timer); resolve(result); },
+        reject: error => { clearTimeout(timer); reject(error); },
+      });
+      socket.send(JSON.stringify({ id, method, params }));
     });
     await call('Page.enable');
     await call('Runtime.enable');

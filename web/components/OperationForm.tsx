@@ -1,4 +1,5 @@
 import { Play, RotateCcw } from 'lucide-react';
+import { Dropdown } from './Dropdown';
 import type { Lesson } from '../data/curriculum';
 import { OPERATION_LABELS } from '../data/curriculum';
 import type { SimulationParams } from '../types/traceTypes';
@@ -27,45 +28,40 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
   return <form aria-label="Operation controls" onSubmit={e => { e.preventDefault(); onRun(); }} className="space-y-4">
     <fieldset disabled={loading} className="min-w-0 space-y-4 disabled:opacity-60">
       <legend className="sr-only">Choose and run an operation</legend>
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 sm:flex-wrap" aria-label="Operations">
-        {lesson.operations.map(op => <button key={op} type="button" data-operation={op}
-          disabled={!isDefined && op !== 'define'} aria-pressed={draft.operation === op}
-          title={!isDefined && op !== 'define' ? 'Try an example or create your structure first' : undefined}
-          onClick={() => onOperation(op)} className={`play-chip ${draft.operation === op ? 'algo-selected' : ''}`}>
-          {op === 'define' ? 'Set up' : OPERATION_LABELS[op]}
-        </button>)}
-        {isDefined && <button type="button" onClick={onResetDefinition} className="play-chip ml-auto" aria-label="Reset structure"><RotateCcw size={14} />Reset</button>}
-      </div>
       {defining ? <div className="space-y-3">
-        <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="sr-only">Starting values</legend>
+        <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="sr-only">Starting Values</legend>
           {(['empty', 'custom'] as const).map(mode => <label key={mode} className="flex items-center gap-2">
             <input type="radio" name="definition" value={mode} checked={definitionMode === mode} onChange={() => onDefinitionMode(mode)} />
-            {mode === 'empty' ? 'Start empty' : 'Use my own values'}
+            {mode === 'empty' ? 'Start Empty' : 'Use My Own Values'}
           </label>)}
         </fieldset>
         {definitionMode === 'custom' && <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-xs">{graph ? 'Vertices' : 'Initial values'}<input className="play-input" value={values} onChange={e => onValues(e.target.value)} placeholder="10, 20, 30" /></label>
-          {graph && <label className="grid gap-1 text-xs">Initial edges<input className="play-input" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" /></label>}
+          <label className="grid gap-1 text-xs">{graph ? 'Vertices' : 'Initial Values'}<input className="play-input" value={values} onChange={e => onValues(e.target.value)} placeholder="10, 20, 30" /></label>
+          {graph && <label className="grid gap-1 text-xs">Initial Edges<input className="play-input" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" /></label>}
         </div>}
       </div> : null}
       <div className="flex flex-wrap items-end gap-3">
+        <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">Operation
+          <Dropdown label="Operation" className="w-full sm:w-52" value={draft.operation ?? 'define'} onChange={onOperation}
+            options={lesson.operations.map(op => ({ value: op, label: op === 'define' ? 'Set Up' : OPERATION_LABELS[op], disabled: !isDefined && op !== 'define' }))} />
+        </label>
         {needsValue && numeric(lesson.id === 'hash_table' || lesson.id === 'binary_tree' ? 'Key' : 'Value', 'insertValue')}
-        {graph && !defining && numeric(['bfs', 'dfs'].includes(draft.operation!) ? 'Start vertex' : ['add_edge', 'remove_edge'].includes(draft.operation!) ? 'From vertex' : 'Vertex', 'insertValue')}
-        {graph && ['add_edge', 'remove_edge'].includes(draft.operation!) && numeric('To vertex', 'targetVertex')}
-        {indexed && numeric('Position (index)', 'insertIndex', 0, 24)}
-        {lesson.id === 'hash_table' && draft.operation === 'insert' && numeric('Associated value', 'payloadValue')}
+        {graph && !defining && numeric(['bfs', 'dfs'].includes(draft.operation!) ? 'Start Vertex' : ['add_edge', 'remove_edge'].includes(draft.operation!) ? 'From Vertex' : 'Vertex', 'insertValue')}
+        {graph && ['add_edge', 'remove_edge'].includes(draft.operation!) && numeric('To Vertex', 'targetVertex')}
+        {indexed && numeric('Position (Index)', 'insertIndex', 0, 24)}
+        {lesson.id === 'hash_table' && draft.operation === 'insert' && numeric('Associated Value', 'payloadValue')}
         <button type="submit" disabled={loading} className="algo-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
-          <Play size={16} aria-hidden="true" />{loading ? 'Preparing…' : defining ? 'Create structure' : draft.operation === 'bfs' ? 'Run BFS' : draft.operation === 'dfs' ? 'Run DFS' : `Run ${OPERATION_LABELS[draft.operation!]?.toLowerCase() ?? 'operation'}`}
+          <Play size={16} aria-hidden="true" />{loading ? 'Preparing…' : defining ? 'Create Structure' : 'Run'}
         </button>
-        {!defining && <p className="pb-2 text-xs text-slate-500 dark:text-slate-400">Or select an element on the canvas.</p>}
+        {isDefined && <button type="button" onClick={onResetDefinition} className="play-chip" aria-label="Reset structure"><RotateCcw size={14} />Reset</button>}
       </div>
       <details className="play-details">
-        <summary>Custom inputs &amp; capacity</summary>
+        <summary>Custom Inputs &amp; Capacity</summary>
         <div className="mt-3 flex flex-wrap items-end gap-3">
-          {!defining && <label className="grid min-w-0 flex-1 gap-1 text-xs">{graph ? 'Current vertices' : 'Current values'}<input className="play-input w-full" value={values} onChange={e => onValues(e.target.value)} placeholder="10, 20, 30" /></label>}
-          {graph && !defining && <label className="grid min-w-0 flex-1 gap-1 text-xs">Current edges<input className="play-input w-full" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" /></label>}
+          {!defining && <label className="grid min-w-0 flex-1 gap-1 text-xs">{graph ? 'Current Vertices' : 'Current Values'}<input className="play-input w-full" value={values} onChange={e => onValues(e.target.value)} placeholder="10, 20, 30" /></label>}
+          {graph && !defining && <label className="grid min-w-0 flex-1 gap-1 text-xs">Current Edges<input className="play-input w-full" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" /></label>}
           {['dynamic_array', 'stack', 'queue', 'hash_table'].includes(lesson.id) && numeric(lesson.id === 'hash_table' ? 'Buckets' : 'Capacity', 'capacity', 1, 32)}
-          {lesson.id === 'queue' && numeric('Front index', 'frontIndex', 0, 31)}
+          {lesson.id === 'queue' && numeric('Front Index', 'frontIndex', 0, 31)}
           <p className="basis-full text-xs text-slate-500 dark:text-slate-400">Up to 24 integers. Values between −1,000,000 and 1,000,000. Graph edges use pairs such as 0-1, 0-2. Changes apply on the next run.</p>
         </div>
       </details>

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withApp } from './session.mjs';
 
-test('all topic examples and edge experiments execute, and errors preserve the current structure', { timeout: 120000 }, async () => withApp(async ({ browser, ui, click, input }) => {
+test('all topic examples and edge experiments execute, and errors preserve the current structure', { timeout: 120000 }, async () => withApp(async ({ browser, ui, click, select, chooseLesson, input }) => {
   await click('[data-mode="explore"]');
   const lessons = ['dynamic_array', 'singly_linked_list', 'doubly_linked_list', 'stack', 'queue', 'binary_tree', 'hash_table', 'graph'];
   for (const lesson of lessons) {
-    await click(`[data-lesson="${lesson}"]`);
+    await chooseLesson(lesson);
     await click('[data-action="try-example"]');
     await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED') && !document.querySelector('form fieldset').disabled`, `${lesson} example did not execute`);
     assert.equal(await browser.evaluate(`!!document.querySelector('[role="alert"]')`), false, `${lesson} example returned an error`);
@@ -18,10 +18,10 @@ test('all topic examples and edge experiments execute, and errors preserve the c
       assert.equal(await browser.evaluate(`!!document.querySelector('[role="alert"]')`), false, `${lesson}/${experiment} returned an error`);
     }
   }
-  await click('[data-lesson="stack"]');
+  await chooseLesson('stack');
   await click('[data-action="try-example"]');
-  await ui(`!document.querySelector('[data-operation="pop"]').disabled`);
-  await click('[data-operation="push"]');
+  await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
+  await select('[aria-label="Operation"]', 'push');
   await browser.evaluate(`document.querySelector('form details').open = true`);
   await input('[aria-label="Capacity"]', 3);
   await click('form button[type="submit"]');
@@ -30,11 +30,11 @@ test('all topic examples and edge experiments execute, and errors preserve the c
   await input('[aria-label="Capacity"]', 4);
   await click('form button[type="submit"]');
   await ui(`!document.querySelector('[role="alert"]') && document.querySelector('[data-node-value="40"]')`, 'Corrected inputs should recover without resetting the structure');
-  await click('[data-lesson="queue"]');
+  await chooseLesson('queue');
   await click('[data-action="try-example"]');
-  await ui(`!document.querySelector('[data-operation="dequeue"]').disabled`);
+  await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   for (let i = 0; i < 3; i++) {
-    await click('[data-operation="dequeue"]');
+    await select('[aria-label="Operation"]', 'dequeue');
     await click('form button[type="submit"]');
     await ui(`!document.querySelector('form fieldset').disabled && document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('COMPLETED')`);
   }

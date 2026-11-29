@@ -3,7 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AlgoFrame — Interactive Data Structures & Memory Visualizer</title>
+    <!-- Match the page tokens while the app stylesheet is still loading. -->
+    <style>
+      html { background-color: #f8f9fa; color-scheme: light; }
+      html.dark { background-color: #111317; color-scheme: dark; }
+    </style>
+    <script>
+      try {
+        document.documentElement.classList.toggle('dark', localStorage.getItem('algoframe.theme') === 'dark');
+      } catch { /* Use the default light theme when storage is unavailable. */ }
+    </script>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+    <title>AlgoFrame - Interactive Data Structures & Memory Visualizer</title>
     <meta
       name="description"
       content="Explore pointer mechanics, heap memory addresses, time breakdowns, and synchronized Python implementations across Linked Lists, Dynamic Arrays, and Binary Trees."

@@ -3,6 +3,20 @@
 
 /* Clean modern palette aligned with the requested AlgoFrame theme. */
 @theme {
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.5rem;
+  --text-3xl--line-height: 1.2;
   --color-white: #ffffff;
   --color-slate-50: #ffffff;
   --color-slate-100: #f8f9fa;
@@ -137,6 +151,15 @@
     transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
   }
 
+  button, a[href], select, input:is([type='button'], [type='submit'], [type='reset']),
+  [role='button'], [role='link'], summary {
+    cursor: pointer;
+  }
+
+  :is(button, input, select, a[href], [role='button'], [role='link']):is(:disabled, [aria-disabled='true']) {
+    cursor: not-allowed;
+  }
+
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
@@ -225,6 +248,15 @@
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* Keep the old dark snapshot above light while its circle shrinks away. */
+:root[data-theme-transition='light']::view-transition-old(root) {
+  z-index: 9999;
+}
+
+:root[data-theme-transition='light']::view-transition-new(root) {
+  z-index: 1;
 }
 
 .algo-node {
@@ -356,4 +388,195 @@ summary:focus-visible {
 }
 button:disabled {
   cursor: not-allowed;
+}
+
+/* Glass surfaces keep a solid-color fallback and use the existing accent ramps. */
+:root {
+  --icon-inline: 1.25rem;
+  --icon-control: 1.5rem;
+  --icon-navigation: 1.75rem;
+  --glass-surface: color-mix(in srgb, var(--color-white) 76%, transparent);
+  --glass-rim: color-mix(in srgb, var(--color-white) 85%, var(--color-slate-300));
+  --glass-highlight: rgb(255 255 255 / .85);
+  --glass-shadow: color-mix(in srgb, var(--color-slate-700) 9%, transparent);
+}
+.dark {
+  --glass-surface: color-mix(in srgb, var(--color-slate-900) 80%, transparent);
+  --glass-rim: color-mix(in srgb, var(--color-slate-600) 45%, transparent);
+  --glass-highlight: rgb(255 255 255 / .08);
+  --glass-shadow: rgb(0 0 0 / .2);
+}
+.app-surface {
+  background-color: var(--color-slate-100);
+  background-image: radial-gradient(ellipse at 4% 5%, color-mix(in srgb, var(--color-sage-200) 65%, transparent), transparent 48%), radial-gradient(ellipse at 98% 40%, color-mix(in srgb, var(--color-cyan-200) 50%, transparent), transparent 48%), radial-gradient(ellipse at 25% 100%, color-mix(in srgb, var(--color-lavender-200) 50%, transparent), transparent 55%);
+  background-attachment: fixed;
+}
+.dark .app-surface {
+  background-color: var(--color-slate-950);
+  background-image: radial-gradient(ellipse at 4% 5%, color-mix(in srgb, var(--color-sage-900) 42%, transparent), transparent 48%), radial-gradient(ellipse at 98% 40%, color-mix(in srgb, var(--color-cyan-900) 32%, transparent), transparent 48%), radial-gradient(ellipse at 25% 100%, color-mix(in srgb, var(--color-lavender-900) 35%, transparent), transparent 55%);
+}
+.app-header, .play-panel, .structure-rail, .modern-menu {
+  background: linear-gradient(145deg, var(--glass-highlight), transparent 48%), var(--glass-surface);
+  border-color: var(--glass-rim);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 8px 28px var(--glass-shadow);
+}
+.app-header { box-shadow: inset 0 -1px 0 var(--glass-highlight), 0 3px 20px var(--glass-shadow); }
+.workspace-shell { padding-left: 72px; }
+.structure-rail {
+  position: fixed;
+  z-index: 25;
+  left: 10px;
+  top: calc(var(--app-header-height, 72px) + (100dvh - var(--app-header-height, 72px)) / 2);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 56px;
+  max-height: calc(100dvh - var(--app-header-height, 72px) - 24px);
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 22px;
+  transition: top 300ms ease;
+  scrollbar-width: thin;
+}
+.structure-lessons { display: flex; flex-direction: column; gap: 5px; min-height: 0; overflow-y: auto; padding-block: 2px; scrollbar-width: thin; }
+.structure-toggle { flex-shrink: 0; }
+.structure-link > svg { width: var(--icon-navigation); height: var(--icon-navigation); flex-shrink: 0; }
+.structure-link:focus-visible { outline-offset: -3px; }
+.structure-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  color: var(--color-slate-600);
+  transition: transform 260ms cubic-bezier(.2,.8,.2,1), background 200ms, color 200ms;
+}
+.dark .structure-link { color: var(--color-slate-300); }
+.structure-link span { display: none; }
+.structure-link:hover { transform: translateY(-2px); background: var(--color-slate-100); color: var(--color-slate-950); }
+.dark .structure-link:hover { background: var(--color-slate-800); color: var(--color-slate-50); }
+.structure-link[aria-current] { background: linear-gradient(135deg, var(--color-sage-100), var(--color-sage-50)); color: var(--color-sage-900); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 6px var(--glass-shadow); }
+.dark .structure-link[aria-current] { background: linear-gradient(135deg, var(--color-sage-950), var(--color-slate-900)); color: var(--color-sage-200); }
+.structure-link[aria-current]::after { content: ''; position: absolute; left: 0; width: 3px; height: 18px; border-radius: 4px; background: var(--color-sage-600); animation: algo-enter 250ms ease-out; }
+.modern-select {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 9px 14px;
+  border: 1px solid var(--color-slate-300);
+  border-radius: 12px;
+  background: var(--glass-surface);
+  color: var(--color-slate-900);
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 500;
+  transition: border-color 180ms, box-shadow 180ms;
+}
+.modern-select:hover, .modern-select[aria-expanded=true] { border-color: var(--color-sage-500); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-sage-500) 10%, transparent); }
+.dark .modern-select { background: var(--glass-surface); color: var(--color-slate-100); border-color: var(--color-slate-700); }
+.modern-menu {
+  position: fixed;
+  z-index: 60;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--color-slate-950) 15%, transparent);
+  animation: menu-pop 180ms cubic-bezier(.2,.8,.2,1) both;
+}
+.modern-menu { background: linear-gradient(145deg, var(--glass-highlight), transparent 48%), color-mix(in srgb, var(--color-white) 94%, transparent); }
+.dark .modern-menu { background: linear-gradient(145deg, var(--glass-highlight), transparent 48%), color-mix(in srgb, var(--color-slate-900) 96%, transparent); }
+.play-icon > svg { width: var(--icon-control); height: var(--icon-control); }
+.play-chip > svg, button.algo-primary > svg { width: var(--icon-inline); height: var(--icon-inline); flex-shrink: 0; }
+.code-toggle {
+  border: 1px solid var(--color-slate-500);
+  background: var(--color-slate-100);
+  color: var(--color-sage-800);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 4px var(--glass-shadow);
+}
+.code-toggle:hover { border-color: var(--color-sage-700); background: var(--color-sage-50); }
+.dark .code-toggle { border-color: var(--color-slate-400); background: var(--color-slate-800); color: var(--color-sage-200); }
+.dark .code-toggle:hover { border-color: var(--color-sage-400); background: var(--color-sage-950); }
+.code-toggle[aria-pressed=true], .dark .code-toggle[aria-pressed=true] { border-color: var(--color-sage-700); background: var(--color-sage-700); color: var(--color-white); }
+@media (max-width:639px) {
+  .visualization-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .visualization-toolbar h2 { grid-column: 1; grid-row: 1; }
+  .visualization-actions { display: contents; }
+  .execution-badge { grid-column: 1; grid-row: 2; justify-self: start; }
+  .visualization-actions > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+.modern-option { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: 16px; line-height: 1.5; color: var(--color-slate-800); cursor: pointer; transition: background 130ms, color 130ms; }
+.dark .modern-option { color: var(--color-slate-100); }
+.modern-option.is-active { background: var(--color-sage-50); color: var(--color-sage-900); }
+.dark .modern-option.is-active { background: var(--color-sage-950); color: var(--color-sage-100); }
+.modern-option[aria-selected=true] { font-weight: 600; }
+.modern-option[aria-disabled=true] { cursor: not-allowed; opacity: .4; }
+.lesson-entrance { animation: workspace-rise 360ms cubic-bezier(.2,.8,.2,1) both; }
+.play-chip, .play-input { background: var(--glass-surface); }
+.dark .play-chip, .dark .play-input { background: var(--glass-surface); }
+button.algo-primary { background: linear-gradient(135deg, var(--color-sage-700), var(--color-sage-800)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 3px 10px var(--glass-shadow); }
+.dark button.algo-primary { background: linear-gradient(135deg, var(--color-sage-700), var(--color-sage-800)); }
+@supports not (backdrop-filter: blur(1px)) {
+  .app-header, .play-panel, .structure-rail, .modern-menu { background: var(--color-white); }
+  .dark .app-header, .dark .play-panel, .dark .structure-rail, .dark .modern-menu { background: var(--color-slate-900); }
+}
+details[open] > div { animation: algo-enter 200ms ease-out; }
+.play-chip, .algo-primary, .play-icon { transition: transform 200ms cubic-bezier(.2,.8,.2,1), background-color 180ms, border-color 180ms; }
+@media (hover:hover) { .play-chip:not(:disabled):hover, .algo-primary:not(:disabled):hover { transform: translateY(-2px); } }
+.play-chip:not(:disabled):active, .algo-primary:not(:disabled):active, .play-icon:not(:disabled):active { transform: scale(.97); }
+@keyframes menu-pop { from { opacity: 0; transform: translateY(5px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes workspace-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (min-width:1100px) {
+  .workspace-shell { padding-left: 224px; }
+  .structure-rail { width: 204px; left: 16px; padding: 8px; transition: top 300ms ease, width 300ms cubic-bezier(.2,.8,.2,1); }
+  .structure-link { justify-content: flex-start; padding: 0 12px; font-size: 16px; line-height: 1.5; text-align: left; }
+  .structure-link svg { flex-shrink: 0; }
+  .structure-link span { display: block; }
+  [data-nav-collapsed=true] .workspace-shell { padding-left: 72px; }
+  .structure-rail[data-collapsed=true] { width: 56px; padding: 6px; }
+  .structure-rail[data-collapsed=true] .structure-link { justify-content: center; padding: 0; }
+  .structure-rail[data-collapsed=true] .structure-link span { display: none; }
+}
+@media (max-width:1099px) { .structure-rail[data-collapsed=true] .structure-lessons { display: none; } }
+@media (prefers-reduced-motion:reduce) {
+  .structure-link:hover, .play-chip:hover, .algo-primary:hover, .play-icon:active, .play-chip:active, .algo-primary:active { transform: none; }
+}
+
+/* Stable outer boundaries, with restrained movement on the glass surface. */
+.hover-lift-surface {
+  height: 100%;
+  border-radius: 1rem;
+  transition: translate 300ms cubic-bezier(.2,.8,.2,1), box-shadow 300ms ease-out;
+}
+.hover-lift-surface > .play-panel { transition: border-color 300ms ease-out; }
+.section-icon svg, .play-chip > svg, .play-icon > svg, .structure-link > svg, .experiment-card > svg:first-child {
+  transition: scale 220ms ease-out;
+}
+.card-arrow { transition: translate 300ms cubic-bezier(.2,.8,.2,1), color 200ms ease-out; }
+.hover-lift:not([data-disabled]):focus-within > .hover-lift-surface > .play-panel { border-color: color-mix(in srgb, var(--color-sage-500) 35%, var(--glass-rim)); }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .hover-lift:not([data-disabled]):hover > .hover-lift-surface {
+    translate: 0 -3px;
+    box-shadow: 0 10px 24px var(--glass-shadow);
+  }
+  .hover-lift:not([data-disabled]):hover > .hover-lift-surface > .play-panel { border-color: color-mix(in srgb, var(--color-sage-500) 35%, var(--glass-rim)); }
+  .section-icon:hover svg, .play-chip:not(:disabled):hover > svg, .play-icon:not(:disabled):hover > svg, .structure-link:hover > svg, .experiment-card:not(:disabled):hover > svg:first-child { scale: 1.1; }
+  .experiment-card:not(:disabled):hover .card-arrow { translate: 3px 0; color: var(--color-sage-600); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .play-chip:not(:disabled):focus-visible > svg, .play-icon:not(:disabled):focus-visible > svg, .structure-link:focus-visible > svg { scale: 1.1; }
+}
+@media (prefers-reduced-motion:reduce), print {
+  .hover-lift-surface, .card-arrow { translate: none !important; transition: none !important; }
+  .section-icon svg, .play-chip > svg, .play-icon > svg, .structure-link > svg, .experiment-card > svg { scale: 1 !important; transition: none !important; }
 }
