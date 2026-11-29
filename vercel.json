@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npx vite build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/**/*.py": {
+      "maxDuration": 10,
+      "excludeFiles": "{node_modules/**,dist/**,src/**,web/**,public/**,tests/**,python_engine/tests/**,docs/**,rules/**,skills/**,workflows/**,.local/**,.git/**,.agents/**,.codex/**,.aws/**,.venv/**,.env*,**/__pycache__/**}"
+    }
+  }
+}

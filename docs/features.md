@@ -27,3 +27,4 @@ Status and dated evidence live only in [the progress record](progress.md). This 
 | W03 | Conversation-local backup | Only active conversation visible text; internal records excluded; ignored local output; identity, privacy, failure, and live snapshot verification |
 | W04 | Dependency and cleanup review | Actual advisory result when resolvable; secrets/artifact review and uncertain-file decisions recorded without unsupported safety claims |
 | R01 | Portable local startup | Normal locked installation, `npm run dev` serves frontend/API, built server resolves assets/Python correctly, and Windows start/clean commands work |
+| R02 | Vercel Python deployment support | Vite frontend plus native Python health/simulation functions, shared engine with all eight lessons and four legacy generators, bounded/validated JSON requests and responses, pinned cloud runtime, documented settings and live probes; cloud deployment requires separate verification |

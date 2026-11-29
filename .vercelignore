@@ -1,0 +1,12 @@
+# Private local state must not be uploaded by local Vercel CLI deployments.
+/node_modules/
+/dist/
+/coverage/
+/.local/
+/.agents/
+/.codex/
+/.aws/
+/.venv/
+.env*
+**/__pycache__/
+*.log

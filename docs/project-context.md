@@ -33,6 +33,8 @@ This file holds repository-specific facts. General procedures live in `.agents/s
 
 ## Commands
 
+Vercel uses the repository's `vercel.json` Vite preset, `npm ci`, `npx vite build` and `dist` output. `.python-version` pins the cloud Python runtime to 3.12. `api/health.py` and `api/simulate.py` are standard-library native Python handlers; `python_engine/http_api.py` validates GET/POST data and calls the existing generators directly. There are no new dependencies or frontend/API URL changes. Cloud input is limited to 100 KiB, trace responses to 4 MiB, and function duration to 10 seconds; learning traces retain their engine bounds. Local Express keeps its existing CLI subprocess limits. Python bundles exclude development/static files, and `.vercelignore` excludes private local files from CLI upload. The current hash-based UI needs no SPA fallback rewrite. Deployment settings and live probes are documented in README; local tests do not prove a Vercel deployment.
+
 New VS Code terminals use Command Prompt on Windows via `.vscode/settings.json`, allowing plain `npm run dev` without changing execution policy. Use `npm.cmd` in an existing Windows PowerShell terminal if policy blocks `npm.ps1`.
 
 | Command | Purpose |

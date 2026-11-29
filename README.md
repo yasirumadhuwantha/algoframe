@@ -17,6 +17,30 @@ On Windows, new VS Code terminals use Command Prompt through workspace settings.
 
 For a local production run, use `npm run build` then `npm start`. Keep `python_engine/` alongside `dist/`: the built server still executes Python modules. `npm run clean` removes generated build output.
 
+## Deploy to Vercel
+
+The Vite frontend and native Python functions deploy in one project. Vercel provisions Python automatically: `.python-version` selects Python 3.12, and `api/health.py` / `api/simulate.py` expose `/api/health` / `/api/simulate`. The engine needs no third-party Python packages or API key. The local Express server and its commands remain available.
+
+After publishing these files to your repository, import it in Vercel with these settings (also specified in `vercel.json`):
+
+| Setting | Value |
+| --- | --- |
+| Framework Preset | Vite |
+| Root Directory | Repository root (`./`) |
+| Install Command | `npm ci` |
+| Build Command | `npx vite build` |
+| Output Directory | `dist` |
+| Production Branch | `master` |
+| Environment Variables | None required |
+
+Remove conflicting dashboard overrides, then deploy the commit containing the Python handlers. A redeploy of an older commit will not add them. Vercel builds only the frontend; native Python functions call `python_engine` directly, without running Express or looking for a `python3` executable from Node. No catch-all rewrite is needed for the current single-page/hash navigation, so API routes retain their function responses.
+
+Check the deployed `/api/health` for `{"ok":true,"engine":"python3"}`. Then open `/api/simulate?structure=stack&operation=push&values=&insertValue=7` and confirm `metadata.final_values` is `[7]`; also run **Try This Example** in the website. Health imports the engine but does not generate a simulation, so both checks matter. Inspect deployment build logs for build failures and function runtime logs for API failures.
+
+Python functions accept at most 100 KiB of JSON input and return at most 4 MiB of trace JSON; Vercel's configured function duration is 10 seconds. Engine learning traces retain the existing 24-value / 48-edge / 800-frame limits. Invalid requests return JSON errors. Local Express retains its existing 5-second subprocess timeout and 8 MiB output limit. Development/static files are excluded from Python bundles; `.vercelignore` also excludes private local state from CLI uploads.
+
+Run `python -m unittest discover -s tests -p test_vercel_api.py` for local HTTP contracts and `npm run check` for the full local gate. These do not establish that a cloud deployment succeeded. See Vercel's [Python function documentation](https://vercel.com/docs/functions/runtimes/python/api-directory) and [runtime version configuration](https://vercel.com/docs/functions/runtimes/python/python-version).
+
 ## Learning workspace
 
 - Seven topics: the six course topics (arrays, linked lists, stacks, circular queues, trees, hash tables) plus Graphs. Singly and doubly linked lists are separate lessons within week 2.
@@ -34,7 +58,7 @@ Each run begins from the supplied values. The fixed Python examples can be copie
 
 ## Development workflow
 
-- `npm test`: Python engine and workflow-helper tests.
+- `npm test`: Python engine, workflow-helper and native Python API HTTP tests.
 - `npm run check`: typecheck, existing compiler-based lint, tests, build, and real development/production HTTP smoke tests.
 - `npm run test:smoke`: HTTP smoke tests after building.
 - `npm run test:browser`: sequential playground, all-topic, initialization, cumulative-state, native slider/code, and theme regressions using Node 22+ and an installed Edge/Chromium/Chrome browser. Set `BROWSER_EXECUTABLE` for a nonstandard path. This optional check starts/stops its own servers and uses isolated temporary profiles; it does not install a browser.
