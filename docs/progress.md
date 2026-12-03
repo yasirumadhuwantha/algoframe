@@ -2,13 +2,26 @@
 
 This is the single status and evidence log. [Feature inventory](features.md) defines capability boundaries. Dates use Asia/Colombo time.
 
+## 2026-12-03 - Header Breakpoint Authorized Push (verified; ready to push)
+
+- User explicitly requested pushing the verified header fix. Publish the three reviewed files on `master` to its configured `origin/master` upstream, preserving history and excluding ignored local browser evidence.
+- Product diff remains the single 1700-to-1500 px breakpoint correction already verified in this session. Reuse the passing project gate, three focused browser regressions, 22 viewport/theme checks, five initialized sticky-offset checks and zero-advisory audit recorded below; no product changes since those checks justify repeating them. Rechecked exact pending paths, local document links, limited credential patterns and staged whitespace before committing. Report the actual remote outcome after verification.
+
+## 2026-12-03 — Header at Normal Desktop Zoom (verified locally)
+
+- Acceptance: avoid the unnecessary second header row at a 1536 px CSS viewport; show all eight readable labels beside the corner branding/theme controls when they fit, preserving balanced gaps. Keep an intentional second row when the labeled navigation cannot fit, mobile popup behavior, touch targets and sticky toolbar offsets. Do not reduce typography or require browser zoom changes.
+- Reproduce the 1700 px breakpoint restriction with existing browser tooling, verify the tight single-row boundary and effective CSS widths relevant to browser zoom, then run focused regressions, the project gate and cleanup review. Presentation-only change: no new permanent test suite or dependency. No push is authorized for this follow-up.
+- Browser reproduction FAIL at 1536 px as intended: navigation top 84 px versus branding bottom 72 px, with the navbar forced to the second row. Lowered only the single-row CSS breakpoint from 1700 to 1500 px; preserve the available-space centering tracks and all readable type/icon sizes.
+- Edge/CDP review PASS at 1920, 1700, 1536, 1500, 1499, 1440, 1280, 1100, 1024, 768 and 390 px in both themes (22 states): all desktop labels remain visible, no overflow, corner controls remain aligned and single-row gaps are balanced from 1500 px. At the tight boundary gaps measure 29.41 px each. Inspected the 1536 px dark capture; screenshots/metrics remain ignored under `.local/ui-review/header-normal-zoom-*`. These are effective CSS viewport checks (including widths relevant to browser zoom), not native browser zoom-menu automation.
+- Initialized playback/header check PASS at 1536, 1500, 1499, 1280 and 390 px: ResizeObserver's sticky offset matches actual header height after each resize; no page overflow. Focused existing desktop/mobile/navigation-menu regressions PASS 3/3. `npm.cmd run check` PASS: typecheck/lint, 31 engine tests, 22 workflow/API tests, production build and 2 HTTP smoke tests.
+- Security/cleanup: npm audit reports zero known vulnerabilities on 2026-12-03. Reviewed the three-file diff; limited credential-pattern, local-document-link and tracked private/generated artifact checks pass, as does whitespace review. No dependencies, inputs, subprocesses, assets or reusable workflows changed; no files deleted. Project context reflects the new breakpoint; the existing navigation inventory remains accurate. Changes remain local; no push/deployment performed.
+
 ## 2026-12-03 — Navigation Review and Authorized Push (verified; ready to push)
 
 - User requested scan, fixes and push. Review all nine pending navigation, regression-test, design-guidance and documentation files, preserving the desktop spacing change. Publish only after the project gate, full browser regressions and cleanup review pass; use the existing `master` branch and `origin/master` upstream without rewriting history.
 - Existing visual review covers 14 viewport/theme states and the focused keyboard regression. Recheck the complete browser suite for broader interactions. Corrected accidental punctuation replacement in the new progress entry; no unrelated product changes identified during implementation review.
 - Fresh `npm.cmd run check` PASS: typecheck/lint, 31 engine tests, 22 workflow/API tests, production build and 2 HTTP smoke tests. Full `npm.cmd run test:browser` PASS 18/18, including trusted mobile touch, adjacent keyboard navigation, preferences, native theme transitions and every topic/edge experiment. Prior 14-state visual evidence remains applicable; no product code changed during this review.
 - Refreshed npm audit: zero known vulnerabilities. All nine pending files reviewed; limited credential-pattern scan, tracked private/generated-file check, document links and whitespace checks pass. No untracked eligible files, dependency changes or new trust boundaries. Remote fetch confirms `HEAD` and `origin/master` have no divergence before this commit. Commit the explicit reviewed paths and push the current branch; final push outcome will be reported after remote verification.
-
 
 ## 2026-12-03 — Compact Mobile Navigation (verified locally)
 
