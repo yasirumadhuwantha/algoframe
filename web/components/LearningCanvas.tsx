@@ -6,7 +6,7 @@ import type { SimulationParams, SimulationStep, SimulationTrace, VisualEntity } 
 import { LinkedNodeCard } from './LinkedNodeCard';
 import { OPERATION_LABELS } from '../data/curriculum';
 
-const SPRING = { type: 'spring' as const, stiffness: 240, damping: 26 };
+const SPRING = { type: 'spring' as const, stiffness: 150, damping: 24 };
 interface Props {
   trace: SimulationTrace; step: SimulationStep; narration: { title: string; text: string }; editable: boolean;
   onInsert: (index: number) => void; onEdit: (index: number, value: number) => void;
@@ -52,7 +52,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
     {kind === 'queue' && node.role_label.includes('FRONT') && <motion.span layoutId="queue-front-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -top-3 left-0 rounded-full bg-cyan-700 px-2 py-1 text-[12px] font-bold text-white">FRONT</motion.span>}
     {kind === 'queue' && node.role_label.includes('REAR') && <motion.span layoutId="queue-rear-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -bottom-3 right-0 rounded-full bg-sage-700 px-2 py-1 text-[12px] font-bold text-white">REAR</motion.span>}
     <span className="block font-mono text-[12px] font-semibold">{node.role_label}</span>
-    <AnimatePresence mode="popLayout" initial={false}><motion.strong key={String(node.val)} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: kind === 'stack' ? -40 : 18 }} transition={{ duration: reduced ? 0 : 0.35 }} className="my-2 block font-mono text-xl">{node.val ?? '∅'}</motion.strong></AnimatePresence>
+    <AnimatePresence mode="popLayout" initial={false}><motion.strong key={String(node.val)} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: kind === 'stack' ? -40 : 18 }} transition={{ duration: reduced ? 0 : 0.5 }} className="my-2 block font-mono text-xl">{node.val ?? '∅'}</motion.strong></AnimatePresence>
     <span className="block text-[12px] opacity-75">{node.status_tag}</span>
   </button>;
   const gap = (index: number) => <button type="button" aria-label={`Insert at index ${index}`} disabled={!editable} className="insertion-gap" onClick={() => onInsert(index)}><Plus size={15} /></button>;
@@ -75,7 +75,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
       <div className="visualization-actions ml-auto flex shrink-0 items-center gap-2"><span className="execution-badge rounded-full bg-cyan-50 px-3 py-1 font-mono text-[12px] font-semibold text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">{step.execution_status}</span>{toolbar}</div>
     </div>
     <div ref={stageRef} className="algo-dot-grid relative min-h-[350px] overflow-auto p-5 sm:min-h-[390px]" aria-label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
-      {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.65, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex h-24 w-24 flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
+      {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex h-24 w-24 flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
       {step.nodes.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-slate-500 dark:text-slate-400"><span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700"><Plus size={24} /></span><p className="text-sm">A little space for your next idea.</p><p className="text-xs">Try an example, or start with an empty structure.</p>{linked && gap(0)}</div>
         : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(300, step.nodes.length * 28) : Math.max(300, step.nodes.length * 55), height: graph ? Math.max(320, step.nodes.length * 28) : Math.max(320, new Set(step.nodes.map(n => n.tree_y)).size * 90) }}>
           {drawEdges(!graph)}

@@ -4,6 +4,7 @@ import { withApp } from './session.mjs';
 
 test('consecutive operations retain the previous completed structure', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, select, input }) => {
   await click('[data-mode="explore"]');
+  await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');
   await click('form button[type="submit"]');
   await ui('document.querySelector(\'[aria-label="Algorithm visualization"]\')?.textContent.includes("COMPLETED") && !document.querySelector("form fieldset").disabled');

@@ -112,7 +112,7 @@ test('theme switch button triggers circular wave view transition and toggles dar
 
     browser = await openBrowser();
     await browser.call('Page.navigate', { url: `http://127.0.0.1:${port}` });
-    const ready = () => until(() => browser.evaluate(`!!document.querySelector('[aria-label="Algorithm visualization"]') && document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('READY')`), 'Trace did not become ready');
+    const ready = () => until(() => browser.evaluate(`!!document.querySelector('[aria-label="Algorithm visualization"]') && document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('COMPLETED')`), 'The predefined example did not finish setup');
     await ready();
 
     const initialDark = await browser.evaluate(`document.documentElement.classList.contains('dark')`);

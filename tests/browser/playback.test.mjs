@@ -8,6 +8,7 @@ test('native slider End stays synchronized across equally sized operation traces
   await click('[data-playback="lines"]');
   await click('[data-action="toggle-code"]');
   await chooseLesson('queue');
+  await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');
   await click('input[name="definition"][value="custom"]');
   await click('form button[type="submit"]');

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { Dropdown } from '../web/components/Dropdown';
 import { StructureNav } from '../web/components/StructureNav';
 import { HoverLift } from '../web/components/HoverLift';
+import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
 import { Asterisk, ArrowRight, BookOpen, Brain, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
@@ -20,6 +21,8 @@ import type { ExperienceMode, Prediction, StepMode } from '../web/data/playgroun
 import type { SimulationParams, SimulationTrace } from '../web/types/traceTypes';
 
 export default function App() {
+  const workspaceRef = useRef<HTMLElement | null>(null);
+  useContentReveal(workspaceRef);
   const [lesson, setLesson] = useState<Lesson>(() => {
     const saved = readPreference('lesson');
     return LESSONS.find(item => item.id === saved) ?? LESSONS[0];
@@ -93,6 +96,7 @@ export default function App() {
         const nextEdges = (data.metadata.edges as number[][] | undefined)?.map(([u, v]) => `${u}-${v}`).join(', ');
         if (nextEdges !== undefined) { setEdgesText(nextEdges); customEdges.current = nextEdges; }
         setDraft(prev => ({ ...prev,
+          ...(intent === 'setup' && params.operation === 'define' ? { operation: nextOperation(params.structure) } : {}),
           ...(typeof data.metadata.capacity === 'number' ? { capacity: data.metadata.capacity } : {}),
           ...(typeof data.metadata.front === 'number' ? { frontIndex: data.metadata.front } : {}),
         }));
@@ -100,7 +104,7 @@ export default function App() {
     } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load the operation'); }
     finally { if (!request.signal.aborted) setLoading(false); }
   }, []);
-  useEffect(() => { void load(initialLesson.current.defaults, 'preview'); return () => controller.current?.abort(); }, [load]);
+  useEffect(() => { void load(exampleParams(initialLesson.current), 'setup'); return () => controller.current?.abort(); }, [load]);
   useEffect(() => {
     if (!playing || !trace || prediction) return;
     if (stepIndex >= trace.steps.length) { setPlaying(false); return; }
@@ -133,7 +137,7 @@ export default function App() {
     setValuesText(''); setEdgesText(''); setTrace(null); setPrediction(null); setExperimentNote('');
     customValues.current = next.exampleValues.join(', ');
     customEdges.current = next.id === 'graph' ? '0-1, 0-2, 1-3, 2-4' : '';
-    void load(next.defaults, 'preview');
+    void load(exampleParams(next), 'setup');
   };
   const chooseDefinition = (next: 'empty' | 'custom') => {
     setDefinitionMode(next); setValuesText(next === 'empty' ? '' : customValues.current); setEdgesText(next === 'empty' ? '' : customEdges.current);
@@ -212,7 +216,7 @@ export default function App() {
       void transition.ready.then(() => {
         if (themeRequest.current !== requestId) return;
         themeAnimation.current = root.animate({ clipPath: nextDark ? [collapsed, expanded] : [expanded, collapsed] }, {
-          duration: 500, easing: 'ease-in-out',
+          duration: 750, easing: 'cubic-bezier(.22,.61,.36,1)',
           pseudoElement: nextDark ? '::view-transition-new(root)' : '::view-transition-old(root)',
         });
       }).catch(() => {});
@@ -256,27 +260,25 @@ export default function App() {
     </header>
 
     <div className="workspace-shell">
-    <main id="workspace" className="mx-auto max-w-[1280px] scroll-mt-40 space-y-5 px-4 pt-6 pb-24 sm:px-6">
+    <main ref={workspaceRef} id="workspace" className="mx-auto max-w-[1280px] scroll-mt-40 space-y-5 px-4 pt-6 pb-24 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div key={lesson.id} className="lesson-entrance">
+        <div key={lesson.id} data-reveal="lesson-heading">
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{lesson.title}</h1>
           <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">{lesson.description}</p>
         </div>
       </div>
 
-      <div ref={operationRef} className="scroll-mt-40"><HoverLift><div className="play-panel p-4 sm:p-5">
-        {isDefined ? operationControls : <>
+      <div ref={operationRef} data-reveal="setup" className="scroll-mt-40"><HoverLift><div className="play-panel p-4 sm:p-5">
           <div className="flex flex-wrap gap-3">
-            <button type="button" data-action="try-example" disabled={loading} className="algo-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold" onClick={() => prepare(exampleParams(lesson))}>
-              Try This Example<ArrowRight size={16} />
+            <button type="button" data-action="try-example" disabled={loading} className={isDefined ? 'play-chip' : 'algo-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold'} onClick={() => prepare(exampleParams(lesson))}>
+              {isDefined ? 'Reset Example' : 'Try This Example'}<ArrowRight size={16} />
             </button>
-            <button type="button" disabled={loading} className="play-chip" onClick={() => prepare({ ...lesson.defaults, operation: 'define' })}>Start Empty</button>
+            <button type="button" data-action="start-empty" disabled={loading} className="play-chip" onClick={() => prepare({ ...lesson.defaults, operation: 'define' })}>Start Empty</button>
           </div>
-          <details data-panel="custom-setup" className="mt-4">
+          {isDefined ? <div className="mt-4">{operationControls}</div> : <details data-panel="custom-setup" className="mt-4">
             <summary className="min-h-8 cursor-pointer content-center text-sm font-medium">Custom Setup</summary>
             <div className="mt-4">{operationControls}</div>
-          </details>
-        </>}
+          </details>}
       </div></HoverLift></div>
 
       {error && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
@@ -286,7 +288,7 @@ export default function App() {
 
       {trace && step && <>
         <div className={`grid min-w-0 items-start gap-5 ${showCode ? 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.65fr)]' : ''}`}>
-          <HoverLift><LearningCanvas key={lesson.id} trace={trace} step={step} narration={describeStep(trace, stepIndex)}
+          <HoverLift reveal="visualization"><LearningCanvas key={lesson.id} trace={trace} step={step} narration={describeStep(trace, stepIndex)}
             editable={isDefined && complete && !loading && !prediction} onInsert={insertAt} onEdit={editAt} onAction={directAction}
             toolbar={<button type="button" data-action="toggle-code" className="play-icon code-toggle" aria-label={showCode ? 'Hide Python' : 'Show Python'}
               title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><SquareCode size={24} aria-hidden="true" /></button>} /></HoverLift>
@@ -301,9 +303,9 @@ export default function App() {
       </>}
 
       <HoverLift><section data-panel="learning-tools" aria-labelledby="learning-tools-title" className="play-panel p-4 sm:p-5">
-        <h2 id="learning-tools-title" className="flex items-center gap-3 font-display text-lg font-bold"><span className="section-icon flex h-10 w-10 items-center justify-center rounded-xl bg-sage-50 text-sage-800 dark:bg-sage-950 dark:text-sage-200"><BookOpen size={20} aria-hidden="true" /></span>Learning Tools</h2>
+        <h2 id="learning-tools-title" data-reveal="learning-heading" className="flex items-center gap-3 font-display text-lg font-bold"><span className="section-icon flex h-10 w-10 items-center justify-center rounded-xl bg-sage-50 text-sage-800 dark:bg-sage-950 dark:text-sage-200"><BookOpen size={20} aria-hidden="true" /></span>Learning Tools</h2>
         <div className="mt-5 space-y-6">
-          <section aria-label="Learning mode" className="space-y-3">
+          <section aria-label="Learning mode" data-reveal="learning-mode" className="space-y-3">
             <h3 className="font-display text-base font-semibold">Learning Mode</h3>
             <div className="flex flex-wrap gap-2">
               {modes.map(item => <button type="button" key={item.id} data-mode={item.id} aria-pressed={mode === item.id}
@@ -314,7 +316,7 @@ export default function App() {
             <p className="text-sm text-slate-600 dark:text-slate-300">{modes.find(item => item.id === mode)!.description}</p>
           </section>
 
-          <section aria-label="Playback options" className="flex flex-wrap items-end gap-4">
+          <section aria-label="Playback options" data-reveal="playback-options" className="flex flex-wrap items-end gap-4">
             <div className="space-y-2">
               <h3 className="text-sm font-medium">Step Detail</h3>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Step detail">
@@ -336,10 +338,10 @@ export default function App() {
           </details>}
 
           <section aria-label="Experiments" className="space-y-3">
-            <h3 className="flex items-center gap-2 font-display text-base font-semibold"><FlaskConical size={18} />Experiments</h3>
+            <h3 data-reveal="experiments-heading" className="flex items-center gap-2 font-display text-base font-semibold"><FlaskConical size={18} />Experiments</h3>
             <p className="text-sm text-slate-600 dark:text-slate-300">Each experiment replaces the current example.</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              {experimentsFor(lesson).map(experiment => <HoverLift key={experiment.id} disabled={loading}><button type="button" data-experiment={experiment.id} disabled={loading}
+              {experimentsFor(lesson).map(experiment => <HoverLift key={experiment.id} disabled={loading} reveal="experiment"><button type="button" data-experiment={experiment.id} disabled={loading}
                 className="play-panel experiment-card group flex h-full w-full items-center gap-3 p-4 text-left"
                 onClick={() => prepare(experiment.params, experiment.description)}>
                 <Sparkles size={18} className="shrink-0 text-sage-700 dark:text-sage-300" />
@@ -352,7 +354,7 @@ export default function App() {
           <button type="button" data-action="open-comparison" aria-expanded={showComparison} onClick={() => setShowComparison(value => !value)} className="play-chip">
             <ArrowRightLeft size={16} />{showComparison ? 'Close Comparison' : 'Compare Array vs Linked List'}
           </button>
-          {showComparison && <HoverLift><ComparisonLab /></HoverLift>}
+          {showComparison && <HoverLift reveal="comparison"><ComparisonLab /></HoverLift>}
         </div>
       </section></HoverLift>
     </main>

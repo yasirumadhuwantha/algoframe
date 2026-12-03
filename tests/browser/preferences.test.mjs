@@ -17,7 +17,7 @@ test('theme and selected lesson survive refresh while mobile navigation reopens 
   await ui(`document.querySelector('h1')?.textContent === 'Graphs' && !!document.querySelector('[aria-label="Algorithm visualization"]')`);
   assert.equal(await browser.evaluate(`document.documentElement.classList.contains('dark')`), true, 'Saved dark theme must survive reload');
   assert.equal(await browser.evaluate(`document.querySelector('[data-lesson="graph"]').getAttribute('aria-current')`), 'page');
-  assert.ok(await browser.evaluate(`!!document.querySelector('[data-action="try-example"]')`), 'The restored lesson should start at setup');
+  assert.ok(await browser.evaluate(`document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('COMPLETED')&&document.querySelectorAll('[data-vertex]').length===5`), 'The restored lesson should show its completed predefined example');
   await browser.call('Network.enable');
   await browser.call('Network.setBlockedURLs', { urls: ['*/src/main.tsx*'] });
   await reload(browser, ui, `document.readyState === 'complete'`);

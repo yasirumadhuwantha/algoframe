@@ -114,7 +114,7 @@ test('section and experiment hover movement is smooth, stable, and respects redu
   await browser.evaluate(`document.querySelector('[data-panel="learning-tools"]').scrollIntoView({ block: 'center', behavior: 'instant' })`);
   await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
   await wait(350);
-  const before = await browser.evaluate(`(() => { const section = document.querySelector('[data-panel="learning-tools"]'); const r = section.getBoundingClientRect(); return { top: r.top, shell: section.closest('.hover-lift')?.getBoundingClientRect().top, x: r.left + r.width / 2, y: Math.max(160, r.top + 25) }; })()`);
+  const before = await browser.evaluate(`(() => { const section = document.querySelector('[data-panel="learning-tools"]'); const r = section.getBoundingClientRect(); return { top: r.top, shell: section.closest('.hover-lift')?.getBoundingClientRect().top, x: r.left + r.width / 2, y: Math.max(document.querySelector('header').getBoundingClientRect().bottom + 24, r.top + 25) }; })()`);
   await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: before.x, y: before.y });
   await wait(400);
   const lifted = await browser.evaluate(`(() => { const section = document.querySelector('[data-panel="learning-tools"]'); return { top: section.getBoundingClientRect().top, shell: section.closest('.hover-lift')?.getBoundingClientRect().top, transition: getComputedStyle(section.parentElement).transitionDuration }; })()`);
@@ -132,6 +132,7 @@ test('section and experiment hover movement is smooth, stable, and respects redu
 
 test('header navigation and modern menus remain accessible and complexity stays concise', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click }) => {
   assert.equal(await browser.evaluate(`document.querySelectorAll('nav[aria-label="Data Structures"] button[data-lesson]').length`), 8, 'All structures must remain available in header navigation');
+  await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');
   await click('[aria-label="Operation"]');
   await ui(`!!document.querySelector('[role="listbox"]')`);
@@ -194,7 +195,7 @@ test('simple workspace keeps core actions and the Learning Tools section availab
   assert.ok(initial.icon, 'The browser tab needs an AlgoFrame favicon');
   assert.equal(initial.tools, true, 'Learning Tools should be a normal visible section');
   assert.equal(initial.predictVisible, true, 'Learning modes must be reachable without expanding a disclosure');
-  assert.equal(initial.playbackVisible, false, 'Playback becomes useful after setup');
+  assert.equal(initial.playbackVisible, true, 'Automatic setup must expose playback');
   assert.equal(initial.structures.length, 8, 'The compact selector must retain all lessons');
   const asset = await fetch(new URL(initial.icon, url));
   assert.equal(asset.status, 200);
@@ -319,7 +320,7 @@ test('prediction retries, lesson reset, edge experiments and graph connections',
   await chooseLesson('graph');
   await ui(`!!document.querySelector('[data-action="try-example"]') && !document.querySelector('form fieldset').disabled`);
   await click('[aria-label="Operation"]');
-  assert.equal(await browser.evaluate(`document.querySelector('[role="option"][data-value="bfs"]').getAttribute('aria-disabled')`), 'true');
+  assert.equal(await browser.evaluate(`document.querySelector('[role="option"][data-value="bfs"]').getAttribute('aria-disabled')`), 'false');
   await click('[aria-label="Operation"]');
   assert.equal(await browser.evaluate(`!!document.querySelector('[aria-label="Prediction challenge"]')`), false, 'Stale prediction must not survive lesson switch');
   await click('[data-action="try-example"]');
