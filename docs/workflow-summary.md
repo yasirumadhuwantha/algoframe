@@ -1,6 +1,6 @@
 # Workflow summary
 
-Updated 2026-11-29. Project facts and commands are in [project context](project-context.md); actual evidence and unfinished work are in [progress](progress.md).
+Updated 2026-12-03. Project facts and commands are in [project context](project-context.md); actual evidence and unfinished work are in [progress](progress.md).
 
 - `AGENTS.md` is the concise entry point. Existing trace invariants and UI conventions remain project-specific references.
 - `.agents/skills/` contains reusable TDD, planning/progress, UI review, security/cleanup, and explicit Git push procedures.
@@ -22,5 +22,6 @@ Updated 2026-11-29. Project facts and commands are in [project context](project-
 - The workspace covers six lecture topics plus Graphs, with 37 fixed Python operations. One-click examples/empty starts and custom setup invoke definition first. Learn animates key changes, Explore gives immediate results, and Predict pauses for a question. Code is optional beside the desktop canvas and below it on narrow screens; key-step and line-level navigation share an executed-line cursor. The top playback bar, compartmentalized linked nodes, direct canvas controls, topic experiments, and real-trace comparison follow reduced-motion and keyboard conventions. Complexity distinguishes operation costs, storage/auxiliary space, and illustrative memory. See `docs/course-map.md` for adaptation scope.
 - `npm run chat:backup` makes a manual, filtered snapshot of the active local conversation into ignored `.local/chat-backups/`. Identity, privacy, and filesystem/cleanup failures are reported safely. It does not run automatically; see [backup limits](chat-backup.md).
 - An explicit user push instruction authorizes reviewing all eligible pending changes, checking, committing with a capitalized relevant message, and pushing the current branch. Local completion does not authorize remote actions.
+- Navigation design guidance now specifies compact single-column mobile rows and selected backgrounds without red indicator stripes in either layout.
 
 Update this brief file and the progress record whenever a rule, skill, or workflow changes.

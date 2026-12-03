@@ -57,7 +57,7 @@ export function StructureNav({ current, onChoose }: { current: string; onChoose:
       className="structure-link" onClick={() => { onChoose(lesson); if (open) close(); }}
       onKeyDown={event => {
         const offsets: Record<string, number> = { ArrowRight: (index + 1) % LESSONS.length, ArrowLeft: (index - 1 + LESSONS.length) % LESSONS.length, Home: 0, End: LESSONS.length - 1 };
-        if (narrow) { offsets.ArrowDown = (index + 2) % LESSONS.length; offsets.ArrowUp = (index - 2 + LESSONS.length) % LESSONS.length; }
+        if (narrow) { offsets.ArrowDown = (index + 1) % LESSONS.length; offsets.ArrowUp = (index - 1 + LESSONS.length) % LESSONS.length; }
         if (event.key in offsets) {
           event.preventDefault(); event.stopPropagation();
           const destination = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-lesson]')[offsets[event.key]];

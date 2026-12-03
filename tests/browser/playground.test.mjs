@@ -42,6 +42,12 @@ test('mobile hamburger opens a modal popup with touch, keyboard, focus protectio
   await browser.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
   await ui(`document.querySelector('${toggle}').getAttribute('aria-expanded')==='true' && document.activeElement.dataset.lesson==='dynamic_array'`);
   assert.ok(await browser.evaluate(`!!document.querySelector('dialog[open]')?.matches(':modal')`),'Hamburger navigation must open a modal popup');
+  for (const [key, code, lesson] of [['ArrowDown', 40, 'singly_linked_list'], ['ArrowUp', 38, 'dynamic_array']]) {
+    await browser.call('Input.dispatchKeyEvent', {type:'keyDown',key,code:key,windowsVirtualKeyCode:code});
+    await browser.call('Input.dispatchKeyEvent', {type:'keyUp',key,code:key,windowsVirtualKeyCode:code});
+    assert.equal(await browser.evaluate('document.activeElement.dataset.lesson'), lesson, 'Up/Down must focus the adjacent destination in the mobile list');
+  }
+
   assert.equal(await browser.evaluate(`document.querySelector('dialog[open]').parentElement===document.body`),true,'The popup must escape header clipping and stacking');
   await browser.evaluate(`document.querySelector('button[aria-label*="theme"]').focus()`);
   assert.equal(await browser.evaluate(`!!document.activeElement.closest('dialog[open]')`),true,'Background controls must not take focus while the popup is open');
