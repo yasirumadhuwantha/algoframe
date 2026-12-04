@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { withApp } from './session.mjs';
 import { wait } from './browser.mjs';
 
-test('desktop structure navigation is centered between corner controls without a sidebar', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, chooseLesson }) => {
+test('desktop structure navigation is centered between corner controls without a sidebar', { timeout: 60000 }, async () => withApp(async ({ reloadLesson, browser, ui, click, chooseLesson }) => {
   await browser.call('Emulation.setDeviceMetricsOverride', {width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   const nav='nav[aria-label="Data Structures"]';
   assert.equal(await browser.evaluate(`document.querySelectorAll('${nav} [data-lesson]').length`),8);
@@ -15,10 +15,10 @@ test('desktop structure navigation is centered between corner controls without a
   assert.equal(layout.gutter,0,'The removed sidebar must not reserve workspace width');
   await chooseLesson('queue');
   await ui(`document.querySelector('h1')?.textContent==='Queues'`);
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label="Execution step"]')`);
   await chooseLesson('graph');
-  await ui(`document.querySelector('h1')?.textContent==='Graphs' && !!document.querySelector('[data-action="try-example"]')`);
+  await ui(`document.querySelector('h1')?.textContent==='Graphs' && !!document.querySelector('[data-action="start-empty"]')`);
   await browser.call('Page.bringToFront');
   await browser.evaluate(`document.querySelector('${nav} [data-lesson="graph"]').focus()`);
   for(const [key,code] of [['Home',36],['ArrowRight',39],['Enter',13]]) {
@@ -84,10 +84,11 @@ test('mobile hamburger opens a modal popup with touch, keyboard, focus protectio
 }));
 
 test('Learning Tools is a normal section and Python toggles from the canvas title bar', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click }) => {
+  await click('[aria-label="Open learning tools"]');
   const initial = await browser.evaluate(`(() => {
     const tools = document.querySelector('[data-panel="learning-tools"]');
     const toggle = document.querySelector('[data-action="toggle-code"]');
-    return { section: tools.tagName, heading: tools.querySelector('h2')?.textContent, modesVisible: [...tools.querySelectorAll('[data-mode]')].every(button => button.checkVisibility()), disclosure: !!tools.querySelector(':scope > summary'), iconOnly: toggle.textContent.trim() === '', inCanvas: !!toggle.closest('[aria-label="Visualization toolbar"]'), inHeader: !!toggle.closest('.app-header'), named: toggle.getAttribute('aria-label') };
+    return { section: tools.tagName, heading: document.getElementById(tools.getAttribute('aria-labelledby'))?.textContent, modesVisible: [...tools.querySelectorAll('[data-mode]')].every(button => button.checkVisibility()), disclosure: !!tools.querySelector(':scope > summary'), iconOnly: toggle.textContent.trim() === '', inCanvas: !!toggle.closest('[aria-label="Visualization toolbar"]'), inHeader: !!toggle.closest('.app-header'), named: toggle.getAttribute('aria-label') };
   })()`);
   assert.equal(initial.section, 'SECTION', 'Learning Tools must be a normal section');
   assert.equal(initial.heading, 'Learning Tools');
@@ -110,18 +111,22 @@ test('Learning Tools is a normal section and Python toggles from the canvas titl
   assert.equal(await browser.evaluate(`document.querySelector('[data-mode="predict"]').getAttribute('aria-pressed')`), 'true');
 }));
 
-test('section and experiment hover movement is smooth, stable, and respects reduced motion', { timeout: 60000 }, async () => withApp(async ({ browser, ui }) => {
+test('section and experiment hover movement is smooth, stable, and respects reduced motion', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click }) => {
+  await click('[aria-label="Open learning tools"]');
   await browser.evaluate(`document.querySelector('[data-panel="learning-tools"]').scrollIntoView({ block: 'center', behavior: 'instant' })`);
+  await browser.call('Page.bringToFront');
+  await ui(`!document.querySelector('#learning-panel .workspace-panel-surface').getAnimations().length`);
   await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 });
   await wait(350);
   const before = await browser.evaluate(`(() => { const section = document.querySelector('[data-panel="learning-tools"]'); const r = section.getBoundingClientRect(); return { top: r.top, shell: section.closest('.hover-lift')?.getBoundingClientRect().top, x: r.left + r.width / 2, y: Math.max(document.querySelector('header').getBoundingClientRect().bottom + 24, r.top + 25) }; })()`);
   await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: before.x, y: before.y });
-  await wait(400);
+  await ui(`document.querySelector('[data-panel="learning-tools"]').closest('.hover-lift').matches(':hover')`);
+  await ui(`!document.querySelector('[data-panel="learning-tools"]').parentElement.getAnimations().length`);
   const lifted = await browser.evaluate(`(() => { const section = document.querySelector('[data-panel="learning-tools"]'); return { top: section.getBoundingClientRect().top, shell: section.closest('.hover-lift')?.getBoundingClientRect().top, transition: getComputedStyle(section.parentElement).transitionDuration }; })()`);
   assert.ok(before.top - lifted.top >= 2.5 && before.top - lifted.top <= 3.5, 'The section should visibly lift by about 3 px');
   assert.equal(lifted.shell, before.shell, 'The hover boundary must stay still');
   assert.ok(lifted.transition.split(',').some(value => parseFloat(value) >= 0.25), 'Movement must ease rather than jump');
-  const card = await browser.evaluate(`(() => { const e = document.querySelector('[data-experiment]'); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top }; })()`);
+  const card = await browser.evaluate(`(() => { const e = document.querySelector('[data-experiment]'); e.scrollIntoView({block:'center',behavior:'instant'}); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top }; })()`);
   await browser.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: card.x, y: card.y });
   await wait(400);
   assert.ok(await browser.evaluate(`getComputedStyle(document.querySelector('[data-experiment] .card-arrow')).translate !== 'none'`), 'Experiment arrows should glide on hover');
@@ -130,7 +135,7 @@ test('section and experiment hover movement is smooth, stable, and respects redu
   assert.ok(await browser.evaluate(`(() => { const s = document.querySelector('[data-panel="learning-tools"]'); return Math.abs(s.getBoundingClientRect().top - s.closest('.hover-lift').getBoundingClientRect().top) < .1 && getComputedStyle(document.querySelector('[data-experiment] .card-arrow')).translate === 'none'; })()`), 'Reduced motion must remove hover travel');
 }));
 
-test('header navigation and modern menus remain accessible and complexity stays concise', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click }) => {
+test('header navigation and modern menus remain accessible and complexity stays concise', { timeout: 90000 }, async () => withApp(async ({ reloadLesson, browser, ui, click }) => {
   assert.equal(await browser.evaluate(`document.querySelectorAll('nav[aria-label="Data Structures"] button[data-lesson]').length`), 8, 'All structures must remain available in header navigation');
   await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');
@@ -144,7 +149,7 @@ test('header navigation and modern menus remain accessible and complexity stays 
   }
   await ui(`document.querySelector('[aria-label="Operation"]').getAttribute('aria-expanded') === 'false'`);
   assert.equal(await browser.evaluate(`document.querySelector('[aria-label="Operation"]').textContent.includes('Set Up')`), true, 'Disabled operations must not be selected');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label="Execution step"]')`);
   await click('[aria-label="Operation"]');
   await click('[role="option"][data-value="search"]');
@@ -152,6 +157,7 @@ test('header navigation and modern menus remain accessible and complexity stays 
   await click('[aria-label="Operation"]');
   await click('h1');
   await ui(`document.querySelector('[aria-label="Operation"]').getAttribute('aria-expanded') === 'false'`);
+  await click('[aria-label="Open operations"]');
   await browser.evaluate(`document.querySelector('[aria-label="Operation"]').focus()`);
   for (const [key, code] of [['ArrowDown', 40], ['Home', 36], ['ArrowDown', 40], ['Enter', 13]]) {
     await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: code });
@@ -184,7 +190,7 @@ test('header navigation and modern menus remain accessible and complexity stays 
   assert.equal(await browser.evaluate(`document.querySelector('[data-analysis-notes]').checkVisibility()`), false);
 }));
 
-test('simple workspace keeps core actions and the Learning Tools section available', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click, select, chooseLesson, finish, url }) => {
+test('simple workspace keeps core actions and the Learning Tools section available', { timeout: 90000 }, async () => withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson, finish, url }) => {
   const initial = await browser.evaluate(`({
     icon: document.querySelector('link[rel="icon"]')?.getAttribute('href'),
     tools: document.querySelector('section[data-panel="learning-tools"]')?.checkVisibility(),
@@ -193,8 +199,8 @@ test('simple workspace keeps core actions and the Learning Tools section availab
     structures: [...document.querySelectorAll('nav[aria-label="Data Structures"] [data-lesson]')].map(button => button.dataset.lesson)
   })`);
   assert.ok(initial.icon, 'The browser tab needs an AlgoFrame favicon');
-  assert.equal(initial.tools, true, 'Learning Tools should be a normal visible section');
-  assert.equal(initial.predictVisible, true, 'Learning modes must be reachable without expanding a disclosure');
+  assert.equal(initial.tools, false, 'Optional learning tools must not push the canvas down');
+  assert.equal(initial.predictVisible, false, 'Learning modes belong in the optional panel');
   assert.equal(initial.playbackVisible, true, 'Automatic setup must expose playback');
   assert.equal(initial.structures.length, 8, 'The compact selector must retain all lessons');
   const asset = await fetch(new URL(initial.icon, url));
@@ -202,18 +208,19 @@ test('simple workspace keeps core actions and the Learning Tools section availab
   assert.ok(asset.headers.get('content-type').startsWith('image/svg+xml'), 'The favicon must be served as an image, not the SPA fallback');
   const decoded = await browser.evaluate(`(async () => { const icon = new Image(); icon.src = document.querySelector('link[rel="icon"]').href; await icon.decode(); return icon.naturalWidth > 0 && icon.naturalHeight > 0; })()`);
   assert.equal(decoded, true, 'The favicon must decode as a real image');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label="Operation"]:not(:disabled)') && !!document.querySelector('[aria-label="Execution step"]')`);
   await select('[aria-label="Operation"]', 'search');
   await browser.evaluate(`(() => { const input = document.querySelector('[aria-label="Value"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '20'); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[aria-label="Pause playback"]')`);
   await finish();
-  assert.ok(await browser.evaluate(`document.querySelector('main').textContent.includes('Result: 1')`), 'The simplified controls must run a real search');
+  assert.ok(await browser.evaluate(`document.querySelector('[data-slot="1"][data-node-value="20"]')?.classList.contains('algo-node-active')`), 'The simplified controls must highlight the matching value at the returned index');
+  await click('[aria-label="Open learning tools"]');
   assert.ok(await browser.evaluate(`document.querySelector('[data-mode="predict"]').checkVisibility() && document.querySelector('[data-playback="lines"]').checkVisibility()`), 'Advanced features must remain reachable');
 }));
 
-test('buttons and hyperlinks show pointer cursors while disabled controls and text inputs stay distinct', { timeout: 90000 }, async () => withApp(async ({ browser, ui, click, select, chooseLesson }) => {
+test('buttons and hyperlinks show pointer cursors while disabled controls and text inputs stay distinct', { timeout: 90000 }, async () => withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson }) => {
   await browser.call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   const checkCursors = async () => {
     const failures = await browser.evaluate(`(() => {
@@ -229,7 +236,7 @@ test('buttons and hyperlinks show pointer cursors while disabled controls and te
   };
   await checkCursors();
   await click('[data-mode="explore"]');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   await click('[data-action="toggle-code"]');
   await click('[data-node-id="1"]');
@@ -244,7 +251,7 @@ test('buttons and hyperlinks show pointer cursors while disabled controls and te
     }
   }
   await click('[data-mode="predict"]');
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[aria-label="Prediction challenge"]')`);
   await checkCursors();
   await click('[data-answer="correct"]');
@@ -252,13 +259,13 @@ test('buttons and hyperlinks show pointer cursors while disabled controls and te
   await checkCursors();
 }));
 
-test('one-click example, guided playback, line mode and canvas editing share real state', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, select, chooseLesson, input, finish }) => {
-  assert.equal(await browser.evaluate(`!!document.querySelector('[data-action="try-example"]')`), true, 'A beginner needs a one-click runnable example');
+test('one-click example, guided playback, line mode and canvas editing share real state', { timeout: 60000 }, async () => withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson, input, finish }) => {
+  assert.equal(await browser.evaluate(`!!document.querySelector('[data-action="start-empty"]')`), true, 'The empty-start action must remain available alongside the automatic example');
   assert.equal(await browser.evaluate(`!!document.querySelector('[aria-label="Synchronized Python Implementation"]')`), false, 'Code should be optional on first entry');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   await select('[aria-label="Operation"]', 'insert');
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[aria-label="Pause playback"]')`, 'Learn should automatically play instead of jumping to the result');
   await click('[aria-label="Pause playback"]');
   const conceptMax = await browser.evaluate(`Number(document.querySelector('[aria-label="Execution step"]').max)`);
@@ -291,16 +298,16 @@ test('one-click example, guided playback, line mode and canvas editing share rea
   await click('[aria-label="Insert at index 2"]');
   assert.equal(await browser.evaluate(`document.querySelector('[aria-label="Position (Index)"]').value`), '2');
   await input('[aria-label="Value"]', 77);
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[data-node-value="77"]') && !!document.querySelector('[data-node-value="88"]')`, 'Direct insertion must preserve the edited value');
 }));
 
-test('prediction retries, lesson reset, edge experiments and graph connections', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, select, chooseLesson }) => {
-  await click('[data-action="try-example"]');
+test('prediction retries, lesson reset, edge experiments and graph connections', { timeout: 60000 }, async () => withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson }) => {
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   await click('[data-mode="predict"]');
   await select('[aria-label="Operation"]', 'insert');
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[aria-label="Prediction challenge"]')`);
   const step = await browser.evaluate(`document.querySelector('[aria-label="Execution step"]').value`);
   assert.equal(await browser.evaluate(`document.querySelector('[aria-label="Execution step"]').disabled`), true, 'Challenge playback should remain locked');
@@ -318,12 +325,12 @@ test('prediction retries, lesson reset, edge experiments and graph connections',
   await click('[data-experiment="growth"]');
   await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED') && document.querySelectorAll('[data-slot]').length === 8`, 'Full-array experiment must actually grow capacity');
   await chooseLesson('graph');
-  await ui(`!!document.querySelector('[data-action="try-example"]') && !document.querySelector('form fieldset').disabled`);
+  await ui(`!!document.querySelector('[data-action="start-empty"]') && !document.querySelector('form[aria-label^=Operation] fieldset').disabled`);
   await click('[aria-label="Operation"]');
   assert.equal(await browser.evaluate(`document.querySelector('[role="option"][data-value="bfs"]').getAttribute('aria-disabled')`), 'false');
   await click('[aria-label="Operation"]');
   assert.equal(await browser.evaluate(`!!document.querySelector('[aria-label="Prediction challenge"]')`), false, 'Stale prediction must not survive lesson switch');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[data-vertex="3"]') && !!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   await click('[data-vertex="3"]');
   await click('[data-vertex="4"]');

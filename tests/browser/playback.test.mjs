@@ -11,13 +11,13 @@ test('native slider End stays synchronized across equally sized operation traces
   await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');
   await click('input[name="definition"][value="custom"]');
-  await click('form button[type="submit"]');
-  const completed = () => ui('!document.querySelector("form fieldset").disabled && document.querySelector(\'[aria-label="Algorithm visualization"]\')?.textContent.includes("COMPLETED")');
+  await click('form[aria-label^=Operation] button[type="submit"]');
+  const completed = () => ui('!document.querySelector("form[aria-label^=Operation] fieldset").disabled && document.querySelector(\'[aria-label="Algorithm visualization"]\')?.textContent.includes("COMPLETED")');
   await completed();
   let previousTotal;
   for (const operation of ['enqueue', 'dequeue', 'enqueue', 'dequeue']) {
     await select('[aria-label="Operation"]', operation);
-    await click('form button[type="submit"]');
+    await click('form[aria-label^=Operation] button[type="submit"]');
     await completed(); await wait(100);
     await click('[aria-label="Reset to first step"]');
     await ui('document.querySelector(\'[aria-label="Execution step"]\').value === "1"');

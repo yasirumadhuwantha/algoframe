@@ -42,7 +42,7 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
       </div> : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">Operation
-          <Dropdown label="Operation" className="w-full sm:w-52" value={draft.operation ?? 'define'} onChange={onOperation}
+          <Dropdown label="Operation" icon={<Play size={18} />} className="w-full sm:w-64" value={draft.operation ?? 'define'} onChange={onOperation}
             options={lesson.operations.map(op => ({ value: op, label: op === 'define' ? 'Set Up' : OPERATION_LABELS[op], disabled: !isDefined && op !== 'define' }))} />
         </label>
         {needsValue && numeric(lesson.id === 'hash_table' || lesson.id === 'binary_tree' ? 'Key' : 'Value', 'insertValue')}
@@ -62,7 +62,6 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
           {graph && !defining && <label className="grid min-w-0 flex-1 gap-1 text-xs">Current Edges<input className="play-input w-full" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" /></label>}
           {['dynamic_array', 'stack', 'queue', 'hash_table'].includes(lesson.id) && numeric(lesson.id === 'hash_table' ? 'Buckets' : 'Capacity', 'capacity', 1, 32)}
           {lesson.id === 'queue' && numeric('Front Index', 'frontIndex', 0, 31)}
-          <p className="basis-full text-xs text-slate-500 dark:text-slate-400">Up to 24 integers. Values between −1,000,000 and 1,000,000. Graph edges use pairs such as 0-1, 0-2. Changes apply on the next run.</p>
         </div>
       </details>
     </fieldset>

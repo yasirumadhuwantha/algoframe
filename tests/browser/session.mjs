@@ -34,6 +34,23 @@ export async function withApp(run) {
     }
     const reveal = async selector => {
       await ui(`!!document.querySelector(${JSON.stringify(selector)})`, `Control missing: ${selector}`);
+      // Follow the same panel-open/close route a user takes; never operate inert content.
+      await browser.evaluate(`(() => {
+        const target=document.querySelector(${JSON.stringify(selector)});
+        const current=document.querySelector('.workspace-dialog[open]');
+        if(current&&!current.contains(target)) current.querySelector('button[aria-label^="Close "]').click();
+      })()`);
+      await ui(`!document.querySelector('.workspace-dialog[open]')||document.querySelector('.workspace-dialog[open]').contains(document.querySelector(${JSON.stringify(selector)}))`);
+      const panel = await browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).closest('.workspace-dialog')?.id ?? null`);
+      if (panel) {
+        const expanded = await browser.evaluate(`document.querySelector('[aria-controls="' + ${JSON.stringify(panel)} + '"]').getAttribute('aria-expanded')==='true'`);
+        if (!expanded) {
+          await ui(`!document.getElementById(${JSON.stringify(panel)}).open`);
+          await browser.evaluate(`document.querySelector('[aria-controls="' + ${JSON.stringify(panel)} + '"]').click()`);
+        }
+        await ui(`document.getElementById(${JSON.stringify(panel)}).open`);
+      }
+      await ui(`!!document.querySelector(${JSON.stringify(selector)})`);
       await browser.evaluate(`(() => {
         const element = document.querySelector(${JSON.stringify(selector)});
         let parent = element.parentElement;
@@ -53,6 +70,7 @@ export async function withApp(run) {
       await ui(`!document.querySelector(${JSON.stringify(selector)}).matches(':disabled')`, `Selector unavailable: ${selector}`);
       if (await browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute('role') === 'combobox'`)) {
         await click(selector);
+        await ui(`document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-expanded')==='true'`);
         const menuId = await browser.evaluate(`document.querySelector(${JSON.stringify(selector)}).getAttribute('aria-controls')`);
         await click(`[id="${menuId}"] [role="option"][data-value="${value}"]:not([aria-disabled="true"])`);
         return;
@@ -63,13 +81,17 @@ export async function withApp(run) {
         element.dispatchEvent(new Event('change', { bubbles: true }));
       })()`);
     };
-    const input = (selector, value) => browser.evaluate(`(() => {
+    const input = async (selector, value) => {
+      await reveal(selector);
+      return browser.evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, ${JSON.stringify(String(value))});
       element.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
+    };
     const finish = async () => {
       await ui(`!!document.querySelector('[aria-label="Execution step"]:not(:disabled)')`);
+      await ui(`!document.querySelector('.workspace-dialog[open]')`);
       await browser.evaluate(`(() => { const slider = document.querySelector('[aria-label="Execution step"]'); slider.focus(); })()`);
       await browser.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
       await browser.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'End', code: 'End', windowsVirtualKeyCode: 35 });
@@ -79,7 +101,12 @@ export async function withApp(run) {
       if (await browser.evaluate(`!document.querySelector('[data-lesson="${value}"]')?.checkVisibility()`)) await click('[aria-label="Open navigation"]');
       return click(`[data-lesson="${value}"]`);
     };
-    await run({ browser, ui, click, select, chooseLesson, input, finish, url: `http://127.0.0.1:${port}` });
+    const reloadLesson = async () => {
+      const current = await browser.evaluate(`document.querySelector('[data-lesson][aria-current]').dataset.lesson`);
+      await chooseLesson(current);
+      await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')&&!document.querySelector('form[aria-label^=Operation] fieldset').disabled`);
+    };
+    await run({ browser, ui, click, select, chooseLesson, reloadLesson, input, finish, url: `http://127.0.0.1:${port}` });
     assert.deepEqual(browser.errors, [], 'Unexpected browser runtime exceptions');
   } finally {
     if (browser) await browser.close();

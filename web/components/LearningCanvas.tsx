@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, MousePointerClick, Plus, X } from 'lucide-react';
+import { ArrowRight, Plus, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import type { SimulationParams, SimulationStep, SimulationTrace, VisualEntity } from '../types/traceTypes';
 import { LinkedNodeCard } from './LinkedNodeCard';
+import { CanvasState } from './CanvasState';
 import { OPERATION_LABELS } from '../data/curriculum';
 
 const SPRING = { type: 'spring' as const, stiffness: 150, damping: 24 };
@@ -19,6 +20,13 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [transfer, setTransfer] = useState<{ fromX: number; toX: number; y: number; value: number | string | null } | null>(null);
   const reduced = useReducedMotion();
+  const [compactNodes, setCompactNodes] = useState(() => window.matchMedia('(max-width:639px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width:639px)');
+    const resize = () => setCompactNodes(media.matches);
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
   const markerId = useId().replace(/:/g, '');
   const kind = trace.structure;
   const operationLabel = OPERATION_LABELS[String(trace.metadata.operation)];
@@ -26,6 +34,8 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
   const selectedNode = step.nodes.find(n => n.id === selected.at(-1));
   const graph = kind === 'graph';
   const linked = kind.includes('linked_list');
+  const linkedWidth = kind === 'doubly_linked_list' ? compactNodes ? 248 : 304 : 208;
+  const linkedPitch = linkedWidth + (kind === 'doubly_linked_list' ? 66 : 67);
   useEffect(() => { setSelected([]); }, [trace]);
   useLayoutEffect(() => {
     setTransfer(null);
@@ -74,7 +84,8 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
       <h2 className="min-w-0 font-display text-sm font-bold">{title}</h2>
       <div className="visualization-actions ml-auto flex shrink-0 items-center gap-2"><span className="execution-badge rounded-full bg-cyan-50 px-3 py-1 font-mono text-[12px] font-semibold text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">{step.execution_status}</span>{toolbar}</div>
     </div>
-    <div ref={stageRef} className="algo-dot-grid relative min-h-[350px] overflow-auto p-5 sm:min-h-[390px]" aria-label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
+    <div data-canvas-body className="canvas-body">
+    <div data-canvas-stage ref={stageRef} className="algo-dot-grid relative min-h-[350px] overflow-auto p-3 sm:min-h-[390px] sm:p-5" aria-label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
       {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex h-24 w-24 flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
       {step.nodes.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-slate-500 dark:text-slate-400"><span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700"><Plus size={24} /></span><p className="text-sm">A little space for your next idea.</p><p className="text-xs">Try an example, or start with an empty structure.</p>{linked && gap(0)}</div>
         : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(300, step.nodes.length * 28) : Math.max(300, step.nodes.length * 55), height: graph ? Math.max(320, step.nodes.length * 28) : Math.max(320, new Set(step.nodes.map(n => n.tree_y)).size * 90) }}>
@@ -83,13 +94,13 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
             <button type="button" {...nodeProps(node)} data-vertex={graph ? node.val : undefined} className={`${tone(node)} flex h-16 w-16 items-center justify-center ${graph ? 'rounded-full!' : ''}`}><strong className="font-mono text-sm">{node.val}</strong></button>
             <span className="mt-1 block rounded bg-white/90 px-1 font-mono text-[12px] text-slate-600 dark:bg-slate-900/90 dark:text-slate-200">{node.role_label}</span>
           </motion.div>)}</AnimatePresence>
-        </div> : linked ? <div className="relative mx-auto min-h-80" style={{ width: step.nodes.length * (kind === 'doubly_linked_list' ? 370 : 275) + 44 }}>
+        </div> : linked ? <div className="relative mx-auto min-h-80" style={{ width: step.nodes.length * linkedPitch + 44 }}>
           <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Node references">
             <defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker></defs>
             {step.nodes.flatMap((node, i) => (['next_addr', ...(kind === 'doubly_linked_list' ? ['prev_addr'] : [])] as ('next_addr' | 'prev_addr')[]).map(field => {
               const target = step.nodes.findIndex(n => n.addr === node[field]);
               if (target < 0) return null;
-              const width = kind === 'doubly_linked_list' ? 304 : 208, pitch = width + (kind === 'doubly_linked_list' ? 66 : 67);
+              const width = linkedWidth, pitch = linkedPitch;
               const back = field === 'prev_addr';
               const x1 = 22 + i * pitch + (back ? 0 : width), x2 = 22 + target * pitch + (back ? width : 0);
               const y = back ? 206 : 150;
@@ -97,7 +108,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
               return <motion.path key={`${node.id}-${field}`} data-edge={`${node.id}-${field}`} initial={{ opacity: 0, pathLength: 0 }} animate={{ d: bend ? `M ${x1} ${y} C ${x1} ${y-90}, ${x2} ${y-90}, ${x2} ${y}` : `M ${x1} ${y} L ${x2} ${y}`, opacity: 1, pathLength: 1 }} transition={transition} fill="none" stroke={node.highlight_state === 'active' ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth="2" markerEnd={`url(#${markerId})`} />;
             }))}
           </svg>
-          <AnimatePresence>{step.nodes.map((node, i) => <motion.div key={node.id} initial={{ opacity: 0, y: -55 }} animate={{ left: 22 + i * (kind === 'doubly_linked_list' ? 370 : 275), y: node.lane === 'staging' ? -35 : 0, opacity: 1 }} exit={{ opacity: 0, y: 60 }} transition={transition} className="absolute top-24">
+          <AnimatePresence>{step.nodes.map((node, i) => <motion.div key={node.id} initial={{ opacity: 0, y: -55 }} animate={{ left: 22 + i * linkedPitch, y: node.lane === 'staging' ? -35 : 0, opacity: 1 }} exit={{ opacity: 0, y: 60 }} transition={transition} className="absolute top-24">
             {editable && <div className="absolute -left-6 top-16">{gap(i)}</div>}
             <button type="button" {...nodeProps(node)} className={`rounded-xl text-left ${selected.includes(node.id) ? 'ring-2 ring-cyan-600 ring-offset-4 dark:ring-offset-slate-900' : ''}`}><LinkedNodeCard node={node} doubly={kind === 'doubly_linked_list'} /></button>
             {i === step.nodes.length - 1 && editable && <div className="absolute -right-8 top-16">{gap(i + 1)}</div>}
@@ -118,6 +129,8 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
           {kind === 'dynamic_array' && (trace.metadata.final_values as number[]).length === capacity && gap(capacity)}
         </div>}
     </div>
+    <CanvasState step={step} structure={kind} />
+    </div>
     <div className="space-y-4 border-t border-slate-200 p-5 dark:border-slate-800">
       <div className="flex gap-3" aria-live="polite" aria-atomic="true"><span className="mt-0.5 h-8 w-1 shrink-0 rounded-full bg-sage-500" /><div><h3 className="text-sm font-bold">{narration.title}</h3><p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{narration.text}</p></div></div>
       {graph && <div className="flex flex-wrap gap-2 text-xs">{['order', 'queue'].filter(key => Array.isArray(step.variables?.[key])).map(key => <span key={key} className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>{key === 'order' ? 'Visited' : 'Waiting Queue'}:</strong> {(key === 'queue' ? (step.variables![key] as number[]).slice(Number(step.variables?.front ?? 0)) : step.variables![key] as number[]).join(' → ') || 'empty'}</span>)}{typeof step.variables?.stack === 'string' && <span className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>DFS Stack:</strong> {step.variables.stack.replace('items', 'iterator frames')}</span>}</div>}
@@ -133,9 +146,8 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
             {pair.length === 2 ? <><button data-action="connect-vertices" className="play-chip" onClick={() => onAction('add_edge', { insertValue: Number(pair[0].val), targetVertex: Number(pair[1].val) })}>Connect {pair[0].val} ↔ {pair[1].val}</button><button className="play-chip" onClick={() => onAction('remove_edge', { insertValue: Number(pair[0].val), targetVertex: Number(pair[1].val) })}>Disconnect Pair</button></> : <p className="w-full pt-1 text-xs">Select a second vertex to connect or disconnect a pair.</p>}</>}
           {kind === 'hash_table' && <p className="text-xs">Use a key in the operation toolbar to search or change entries in this bucket.</p>}
         </div> : <p className="mt-2 text-xs">Finish playback to edit this structure. You can still inspect each element.</p>}
-        <details className="play-details mt-3"><summary>Memory &amp; References</summary><p className="mt-2 break-all font-mono text-[12px]">Illustrative address: {selectedNode.addr} {linked ? ` · next: ${selectedNode.next_addr ?? 'None'} · prev: ${selectedNode.prev_addr ?? 'None'}` : ''}</p></details>
-      </div> : <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"><MousePointerClick size={15} />{graph ? 'Select two vertices to connect them. Select one to start a traversal.' : linked || kind === 'dynamic_array' ? 'Select an element to inspect it. Use + to choose an insertion position.' : 'Select an element to inspect it and try an operation.'}</p>}
-      <details className="play-details"><summary>Python Variables &amp; Instruction</summary><code className="my-3 block break-words text-xs">{step.action_text}</code><dl className="flex flex-wrap gap-2">{Object.entries(step.variables ?? {}).map(([name, value]) => <div key={name} className="max-w-full break-words rounded bg-slate-100 px-2 py-1 font-mono text-[12px] dark:bg-slate-800"><dt className="inline text-slate-500 dark:text-slate-400">{name} = </dt><dd className="inline">{value === null ? 'None' : JSON.stringify(value)}</dd></div>)}</dl></details>
+        <details className="play-details mt-3"><summary>Memory &amp; References</summary><p className="mt-2 break-all font-mono text-[12px]">Illustrative Address: {selectedNode.addr} {linked ? ` · next: ${selectedNode.next_addr ?? 'None'} · prev: ${selectedNode.prev_addr ?? 'None'}` : ''}</p></details>
+      </div> : null}
     </div>
   </section></MotionConfig>;
 }

@@ -15,44 +15,34 @@ async function load(browser, ui, url) {
   await ui(`performance.timeOrigin!==${previous}&&document.readyState!=='loading'`, 'A fresh document must load before checking refresh behavior');
 }
 
-test('content reveals sequence on entry, remain interactive, and do not replay when scrolling back', {timeout:90000}, async () => withApp(async ({browser,ui,url,finish}) => {
+test('content reveals sequence on entry, remain interactive, and do not replay when scrolling back', {timeout:90000}, async () => withApp(async ({browser,ui,url,click,finish}) => {
   await browser.call('Page.addScriptToEvaluateOnNewDocument', {source:record});
   await browser.call('Emulation.setDeviceMetricsOverride', {width:1440,height:900,deviceScaleFactor:1,mobile:false});
   await load(browser, ui, url);
-  await ui(`!!document.querySelector('[data-action="try-example"]:not(:disabled)')`);
-  await ui(`window.revealStarts.some(e=>e.name==='setup')`, 'Initial content must receive a real reveal animation');
+  await ui(`window.revealStarts.some(e=>e.name==='workspace-actions')&&!!document.querySelector('[aria-label="Algorithm visualization"]')`);
   const sequence=await browser.evaluate(`window.revealStarts.filter(e=>e.options.duration===1100)`);
   assert.ok(sequence.length>=2, 'Visible content must use the longer 1100 ms reveal');
   assert.equal(sequence[0].name,'lesson-heading');
   assert.ok(sequence.every(e=>e.options.delay<=360&&e.options.easing==='cubic-bezier(.22,.61,.36,1)'));
   assert.ok(sequence[1].options.delay>sequence[0].options.delay,'Content entering together must follow a short document-order sequence');
-  assert.equal(await browser.evaluate(`window.revealStarts.some(e=>e.name==='experiment')`),false,'Offscreen cards must wait until entering view');
-  // Focus must reveal an animating control immediately, without waiting for a delay.
   await browser.call('Page.bringToFront');
-  await browser.evaluate(`document.querySelector('[data-action="try-example"]').focus()`);
-  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('[data-reveal="setup"]')).opacity`),'1');
-  await browser.evaluate(`document.querySelector('[data-experiment]').scrollIntoView({block:'center',behavior:'instant'})`);
-  await ui(`window.revealStarts.some(e=>e.name==='experiment')`);
+  await browser.evaluate(`document.querySelector('[aria-label="Open operations"]').focus()`);
+  assert.equal(await browser.evaluate(`getComputedStyle(document.querySelector('[data-reveal="workspace-actions"]')).opacity`),'1');
   await ui(visible);
   const count=await browser.evaluate('window.revealStarts.length');
+  await browser.evaluate(`scrollTo({top:document.body.scrollHeight,behavior:'instant'})`);
+  await wait(150);
   await browser.evaluate(`scrollTo({top:0,behavior:'instant'})`);
   await wait(150);
-  await browser.evaluate(`document.querySelector('[data-experiment]').scrollIntoView({block:'center',behavior:'instant'})`);
-  await wait(150);
   assert.equal(await browser.evaluate('window.revealStarts.length'),count,'Already revealed content must not replay on re-entry');
-  await ui(visible);
-  // Refresh while scrolled, then resize to a phone and check restored/new entries.
   await browser.call('Emulation.setDeviceMetricsOverride', {width:390,height:800,deviceScaleFactor:1,mobile:true});
   await load(browser, ui);
-  await ui(`!!document.querySelector('[aria-label="Open navigation"]')?.checkVisibility()`);
-  await browser.evaluate(`document.querySelector('[data-experiment]').scrollIntoView({block:'center',behavior:'instant'})`);
-  await ui(`window.revealStarts.some(e=>e.name==='experiment')`);
-  await ui(visible);
+  await ui(`window.revealStarts.some(e=>e.name==='visualization')&&!!document.querySelector('[aria-label="Open navigation"]')?.checkVisibility()`);
   await ui(visible);
   assert.equal(await browser.evaluate('document.documentElement.scrollWidth>innerWidth'),false);
-  await browser.evaluate(`document.querySelector('[data-experiment]').click()`);
+  await click('[data-experiment]');
   await finish();
-  await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`);
+  await ui(`!document.querySelector('.workspace-dialog[open]')&&document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`);
 }));
 
 test('reveal enhancement respects reduced motion and fails open without browser animation APIs', {timeout:90000}, async () => withApp(async ({browser,ui,url}) => {
@@ -63,7 +53,7 @@ test('reveal enhancement respects reduced motion and fails open without browser 
     const override=await browser.call('Page.addScriptToEvaluateOnNewDocument', {source});
     await browser.call('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:source===''?'reduce':'no-preference'}]});
     await load(browser, ui, url);
-    await ui(`!!document.querySelector('[data-reveal="setup"]')&&!!document.querySelector('[data-action="try-example"]:not(:disabled)')`);
+    await ui(`!!document.querySelector('[data-reveal="workspace-actions"]')&&!!document.querySelector('[aria-label="Algorithm visualization"]')`);
     await wait(150);
     await ui(visible,'Content must remain visible when enhancement cannot run');
     assert.equal(await browser.evaluate('window.revealStarts.length'),0);

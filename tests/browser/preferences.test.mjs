@@ -39,7 +39,7 @@ test('theme and selected lesson survive refresh while mobile navigation reopens 
   assert.equal(await browser.evaluate(`document.querySelector('[aria-controls="mobile-navigation"]').getAttribute('aria-expanded')`), 'false');
 }));
 
-test('invalid or blocked preference storage falls back safely and controls still work', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click }) => {
+test('invalid or blocked preference storage falls back safely and controls still work', { timeout: 60000 }, async () => withApp(async ({ reloadLesson, browser, ui, click }) => {
   await browser.call('Emulation.setDeviceMetricsOverride', {width:390,height:900,deviceScaleFactor:1,mobile:true});
   await browser.evaluate(`localStorage.setItem('algoframe.theme', 'unknown'); localStorage.setItem('algoframe.lesson', 'unknown')`);
   await reload(browser, ui);
@@ -53,6 +53,6 @@ test('invalid or blocked preference storage falls back safely and controls still
   await click('[aria-label="Open navigation"]');
   assert.equal(await browser.evaluate(`document.documentElement.classList.contains('dark')`), true);
   assert.ok(await browser.evaluate(`!!document.querySelector('[aria-label="Close navigation"]')?.checkVisibility()`));
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`);
 }));

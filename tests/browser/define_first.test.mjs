@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withApp } from './session.mjs';
 
-test('lessons open populated and ready without an example click, including after refresh', {timeout:90000}, async () => withApp(async ({browser,ui,chooseLesson,click}) => {
+test('lessons open populated and ready without an example click, including after refresh', {timeout:90000}, async () => withApp(async ({ reloadLesson,browser,ui,chooseLesson,click}) => {
   assert.ok(await browser.evaluate(`document.querySelector('[aria-label="Algorithm visualization"]').textContent.includes('COMPLETED')`), 'The initial example must already be defined');
   const lessons = [
     ['dynamic_array','10, 20, 30, 40'], ['singly_linked_list','14, 29, 42'], ['doubly_linked_list','14, 29, 42'],
@@ -10,8 +10,8 @@ test('lessons open populated and ready without an example click, including after
   ];
   for(const [lesson,values] of lessons) {
     await chooseLesson(lesson);
-    await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')&&!document.querySelector('form fieldset')?.disabled`);
-    const current=await browser.evaluate(`([...document.querySelectorAll('form label')].find(e=>/^Current (Values|Vertices)/.test(e.textContent))?.querySelector('input')?.value)`);
+    await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')&&!document.querySelector('form[aria-label^=Operation] fieldset')?.disabled`);
+    const current=await browser.evaluate(`([...document.querySelectorAll('form[aria-label^=Operation] label')].find(e=>/^Current (Values|Vertices)/.test(e.textContent))?.querySelector('input')?.value)`);
     assert.equal(current,values,`${lesson} must automatically load its own example`);
     assert.ok(await browser.evaluate(`document.querySelectorAll('[data-node-id]').length>0`));
     assert.equal(await browser.evaluate(`!!document.querySelector('[aria-label="Pause playback"]')`),false,'Automatic setup must finish ready for interaction');
@@ -22,9 +22,9 @@ test('lessons open populated and ready without an example click, including after
   await ui(`performance.timeOrigin!==${previous}&&document.querySelector('h1')?.textContent==='Graphs'&&document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')`);
   assert.equal(await browser.evaluate('document.querySelectorAll("[data-vertex]").length'),5);
   await click('[data-action="start-empty"]');
-  await ui(`!document.querySelector('form fieldset').disabled&&document.querySelectorAll('[data-vertex]').length===0`);
-  await click('[data-action="try-example"]');
-  await ui(`!document.querySelector('form fieldset').disabled&&document.querySelectorAll('[data-vertex]').length===5`);
+  await ui(`!document.querySelector('form[aria-label^=Operation] fieldset').disabled&&document.querySelectorAll('[data-vertex]').length===0`);
+  await reloadLesson();
+  await ui(`!document.querySelector('form[aria-label^=Operation] fieldset').disabled&&document.querySelectorAll('[data-vertex]').length===5`);
 }));
 
 test('automatic definitions unlock operations while explicit reset still requires setup', { timeout: 60000 }, async () => withApp(async ({ browser, ui, click, chooseLesson }) => {
@@ -38,11 +38,11 @@ test('automatic definitions unlock operations while explicit reset still require
   };
   await click('[data-panel="custom-setup"] > summary');
   assert.deepEqual(await inspect('insert'), { selected: 'true', disabled: 'true' });
-  await click('form button[type="submit"]');
-  await ui('document.querySelector(\'[aria-label="Algorithm visualization"]\')?.textContent.includes("COMPLETED") && !document.querySelector("form fieldset").disabled');
+  await click('form[aria-label^=Operation] button[type="submit"]');
+  await ui('document.querySelector(\'[aria-label="Algorithm visualization"]\')?.textContent.includes("COMPLETED") && !document.querySelector("form[aria-label^=Operation] fieldset").disabled');
   assert.equal((await inspect('insert')).disabled, 'false', 'Successful setup must unlock operations');
   await chooseLesson('stack');
-  await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')&&!document.querySelector('form fieldset').disabled`);
+  await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED')&&!document.querySelector('form[aria-label^=Operation] fieldset').disabled`);
   assert.equal((await inspect('push')).disabled, 'false', 'Automatic setup must unlock the next lesson');
   await click('[aria-label="Reset structure"]');
   await click('[data-panel="custom-setup"] > summary');

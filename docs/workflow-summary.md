@@ -28,4 +28,8 @@ Updated 2026-12-04. Project facts and commands are in [project context](project-
 
 - Design guidance now starts each lesson with its populated example and asks for gentler eased interface/diagram motion while preserving explicit reset, immediate controls and reduced motion.
 
+- Canvas guidance now reserves a non-overlapping corner for graphical runtime state, removes redundant interface copy/actions and uses consistent themed glass dropdowns. Browser coverage includes state updates, node access and touch/keyboard/edge placement; fixture resets use real lesson navigation.
+
+- Canvas-first guidance puts operations and learning settings behind transient native panels, with modal-local dropdown portals, error retention, successful-run return, direct-insert focus and responsive linked geometry. Verify initial node visibility, closed-on-refresh panels and preserved editing/playback.
+
 Update this brief file and the progress record whenever a rule, skill, or workflow changes.

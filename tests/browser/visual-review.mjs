@@ -13,10 +13,10 @@ const contrast = (first, second) => {
 };
 
 // Manual visual evidence helper; output stays in the ignored local review folder.
-await withApp(async ({ browser, ui, click, select, chooseLesson }) => {
+await withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson }) => {
   mkdirSync('.local/ui-review', { recursive: true });
   await click('[data-mode="explore"]');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   const report = [];
   const controls = [];
@@ -84,8 +84,8 @@ await withApp(async ({ browser, ui, click, select, chooseLesson }) => {
       await ui(`!document.documentElement.hasAttribute('data-theme-transition')`);
       for (const lesson of ['dynamic_array', 'singly_linked_list', 'doubly_linked_list', 'stack', 'queue', 'binary_tree', 'hash_table', 'graph']) {
         await chooseLesson(lesson);
-        await click('[data-action="try-example"]');
-        await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED') && !document.querySelector('form fieldset').disabled`);
+        await reloadLesson();
+        await ui(`document.querySelector('[aria-label="Algorithm visualization"]')?.textContent.includes('COMPLETED') && !document.querySelector('form[aria-label^=Operation] fieldset').disabled`);
         await browser.evaluate('window.scrollTo(0, 0)');
         await wait(400);
         const overflow = await browser.evaluate(`({ page: document.documentElement.scrollWidth, viewport: innerWidth, canvas: document.querySelector('.algo-dot-grid').scrollWidth })`);
@@ -106,11 +106,11 @@ await withApp(async ({ browser, ui, click, select, chooseLesson }) => {
   }
   await browser.call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await chooseLesson('dynamic_array');
-  await click('[data-action="try-example"]');
+  await reloadLesson();
   await ui(`!!document.querySelector('[aria-label=\"Operation\"]:not(:disabled)')`);
   await click('[data-action="toggle-code"]');
   await click('[data-mode="predict"]');
-  await click('form button[type="submit"]');
+  await click('form[aria-label^=Operation] button[type="submit"]');
   await ui(`!!document.querySelector('[aria-label="Prediction challenge"]')`);
   await browser.evaluate('window.scrollTo(0, 0)');
   await wait(400);

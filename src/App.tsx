@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Dropdown } from '../web/components/Dropdown';
 import { StructureNav } from '../web/components/StructureNav';
+import { WorkspacePanel } from '../web/components/WorkspacePanel';
 import { HoverLift } from '../web/components/HoverLift';
 import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
-import { Asterisk, ArrowRight, BookOpen, Brain, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
+import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, SlidersHorizontal, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
 import { LearningCanvas } from '../web/components/LearningCanvas';
 import { ComplexityPanel } from '../web/components/ComplexityPanel';
@@ -42,6 +43,10 @@ export default function App() {
   const [isDefined, setIsDefined] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
+  const [activePanel, setActivePanel] = useState<'operations' | 'learning' | null>(null);
+  const [operationFocus, setOperationFocus] = useState('[aria-label="Operation"]');
+  const operationsTrigger = useRef<HTMLButtonElement | null>(null);
+  const learningTrigger = useRef<HTMLButtonElement | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('learn');
   const modeRef = useRef(mode); modeRef.current = mode;
   const [stepMode, setStepMode] = useState<StepMode>('concepts');
@@ -53,7 +58,6 @@ export default function App() {
   const controller = useRef<AbortController | null>(null);
   const codeRef = useRef<HTMLElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
-  const operationRef = useRef<HTMLDivElement | null>(null);
   const themeTransition = useRef<ViewTransition | null>(null);
   const themeAnimation = useRef<Animation | null>(null);
   const themeRequest = useRef(0);
@@ -73,7 +77,7 @@ export default function App() {
     measure(); observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run') => {
+  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run', panelToClose: 'operations' | 'learning' | null = null) => {
     controller.current?.abort();
     const request = new AbortController(); controller.current = request;
     setLoading(true); setError(null); setPlaying(false); setPrediction(null);
@@ -82,7 +86,8 @@ export default function App() {
       const data = await response.json() as SimulationTrace & { error?: string };
       if (!response.ok) throw new Error(data.error || 'Unable to run this operation');
       if (!data.analysis || data.metadata?.operation !== params.operation || !data.steps?.length) throw new Error('Restart npm run dev to load the updated Python learning API.');
-      if (request.signal.aborted) return;
+      if (request.signal.aborted) return false;
+      if (panelToClose) setActivePanel(current => current === panelToClose ? null : current);
       setTrace(data); setExecutionId(value => value + 1);
       const quick = intent === 'setup' || modeRef.current === 'explore';
       const challenge = intent === 'run' && modeRef.current === 'predict' ? makePrediction(params, data) : null;
@@ -101,7 +106,8 @@ export default function App() {
           ...(typeof data.metadata.front === 'number' ? { frontIndex: data.metadata.front } : {}),
         }));
       }
-    } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load the operation'); }
+      return true;
+    } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load the operation'); return false; }
     finally { if (!request.signal.aborted) setLoading(false); }
   }, []);
   useEffect(() => { void load(exampleParams(initialLesson.current), 'setup'); return () => controller.current?.abort(); }, [load]);
@@ -133,6 +139,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [trace, stepIndex, frames, prediction, loading]);
   const chooseLesson = (next: Lesson) => {
+    setActivePanel(null); window.scrollTo({ top: 0, behavior: 'instant' });
     setLesson(next); setDraft(next.defaults); setDefinitionMode('empty'); setIsDefined(false);
     setValuesText(''); setEdgesText(''); setTrace(null); setPrediction(null); setExperimentNote('');
     customValues.current = next.exampleValues.join(', ');
@@ -152,7 +159,7 @@ export default function App() {
     setDraft({ ...params, operation: params.operation === 'define' ? nextOperation(params.structure) : params.operation });
     setDefinitionMode('custom'); setValuesText(params.values.join(', '));
     setEdgesText(params.edges?.map(([u, v]) => `${u}-${v}`).join(', ') ?? ''); setExperimentNote(note);
-    void load(params, params.operation === 'define' ? 'setup' : 'run');
+    void load(params, params.operation === 'define' ? 'setup' : 'run', activePanel);
   };
   const parseInputs = (): SimulationParams | null => {
     const empty = draft.operation === 'define' && definitionMode === 'empty';
@@ -168,7 +175,7 @@ export default function App() {
     }
     return { ...draft, values: tokens.map(Number), edges };
   };
-  const run = () => { const params = parseInputs(); if (params) { setExperimentNote(''); void load(params); } };
+  const run = () => { const params = parseInputs(); if (params) { setExperimentNote(''); void load(params, 'run', 'operations'); } };
   const directAction = (operation: string, patch: Partial<SimulationParams> = {}) => {
     const params = parseInputs(); if (!params || !isDefined || loading) return;
     const next = { ...params, ...patch, operation };
@@ -176,8 +183,8 @@ export default function App() {
   };
   const insertAt = (index: number) => {
     chooseOperation('insert'); setDraft(value => ({ ...value, operation: 'insert', insertIndex: index }));
-    operationRef.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    window.setTimeout(() => operationRef.current?.querySelector<HTMLInputElement>('[aria-label="Value"]')?.focus({ preventScroll: true }), 0);
+    setOperationFocus('[aria-label="Value"]');
+    setActivePanel('operations');
   };
   const editAt = (index: number, value: number) => {
     const params = parseInputs(); if (!params || !Number.isInteger(value) || Math.abs(value) > 1000000) return;
@@ -237,7 +244,6 @@ export default function App() {
     { id: 'predict' as const, label: 'Predict', icon: Brain, description: 'Make a prediction, then watch the algorithm explain it.' },
   ];
   const complete = !!trace && stepIndex === trace.steps.length;
-  const result = trace?.metadata.result;
   const operationControls = <OperationForm lesson={lesson} draft={draft} onDraft={setDraft} onOperation={chooseOperation}
     values={valuesText} onValues={value => { setValuesText(value); customValues.current = value; }}
     edges={edgesText} onEdges={value => { setEdgesText(value); customEdges.current = value; }}
@@ -260,28 +266,20 @@ export default function App() {
     </header>
 
     <div className="workspace-shell">
-    <main ref={workspaceRef} id="workspace" className="mx-auto max-w-[1280px] scroll-mt-40 space-y-5 px-4 pt-6 pb-24 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <main ref={workspaceRef} id="workspace" className="workspace-main mx-auto max-w-[1280px] scroll-mt-40 space-y-4 px-4 pt-4 pb-24 sm:px-6">
+      <div className="workspace-heading">
         <div key={lesson.id} data-reveal="lesson-heading">
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{lesson.title}</h1>
-          <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-300">{lesson.description}</p>
+        </div>
+        <div className="workspace-actions" data-reveal="workspace-actions">
+          <button ref={operationsTrigger} type="button" className="play-chip" aria-label="Open operations" aria-haspopup="dialog" aria-expanded={activePanel === 'operations'} aria-controls="operations-panel" onClick={() => { setOperationFocus('[aria-label="Operation"]'); setActivePanel('operations'); }}><SlidersHorizontal size={20} aria-hidden="true" />Operations</button>
+          <button ref={learningTrigger} type="button" className="play-chip" aria-label="Open learning tools" aria-haspopup="dialog" aria-expanded={activePanel === 'learning'} aria-controls="learning-panel" onClick={() => setActivePanel('learning')}><BookOpen size={20} aria-hidden="true" /><span className="hidden sm:inline">Learning Tools</span><span className="sm:hidden">Learn</span></button>
         </div>
       </div>
 
-      <div ref={operationRef} data-reveal="setup" className="scroll-mt-40"><HoverLift><div className="play-panel p-4 sm:p-5">
-          <div className="flex flex-wrap gap-3">
-            <button type="button" data-action="try-example" disabled={loading} className={isDefined ? 'play-chip' : 'algo-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold'} onClick={() => prepare(exampleParams(lesson))}>
-              {isDefined ? 'Reset Example' : 'Try This Example'}<ArrowRight size={16} />
-            </button>
-            <button type="button" data-action="start-empty" disabled={loading} className="play-chip" onClick={() => prepare({ ...lesson.defaults, operation: 'define' })}>Start Empty</button>
-          </div>
-          {isDefined ? <div className="mt-4">{operationControls}</div> : <details data-panel="custom-setup" className="mt-4">
-            <summary className="min-h-8 cursor-pointer content-center text-sm font-medium">Custom Setup</summary>
-            <div className="mt-4">{operationControls}</div>
-          </details>}
-      </div></HoverLift></div>
 
-      {error && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+
+      {error && activePanel !== 'operations' && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       {loading && <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span className="h-2 w-2 animate-pulse rounded-full bg-sage-500" />Preparing your next move…</p>}
       {experimentNote && <p className="flex items-center gap-2 text-sm text-sage-800 dark:text-sage-200"><FlaskConical size={16} />{experimentNote}</p>}
       {prediction && <PredictionCard key={executionId} prediction={prediction} onContinue={() => { setPrediction(null); setPlaying(true); }} />}
@@ -297,15 +295,29 @@ export default function App() {
               activeLine={step.python_line} isOpen={showCode} onToggleOpen={() => setShowCode(value => !value)} sidePanel />
           </div>}
         </div>
-        {complete && !prediction && <p aria-live="polite" className="px-1 text-sm font-medium">
-          Result: {result === null ? 'None' : typeof result === 'boolean' ? result ? 'True' : 'False' : JSON.stringify(result)}
-        </p>}
+
       </>}
 
-      <HoverLift><section data-panel="learning-tools" aria-labelledby="learning-tools-title" className="play-panel p-4 sm:p-5">
-        <h2 id="learning-tools-title" data-reveal="learning-heading" className="flex items-center gap-3 font-display text-lg font-bold"><span className="section-icon flex h-10 w-10 items-center justify-center rounded-xl bg-sage-50 text-sage-800 dark:bg-sage-950 dark:text-sage-200"><BookOpen size={20} aria-hidden="true" /></span>Learning Tools</h2>
+
+    </main>
+    </div>
+    <WorkspacePanel id="operations-panel" title="Operations" open={activePanel === 'operations'} onClose={() => setActivePanel(null)} trigger={operationsTrigger} initialFocus={operationFocus}>
+      {error && <div role="alert" className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+      <div className="space-y-4">
+          <div className="flex flex-wrap gap-3">
+            <button type="button" data-action="start-empty" disabled={loading} className="play-chip" onClick={() => prepare({ ...lesson.defaults, operation: 'define' })}>Start Empty</button>
+          </div>
+          {isDefined ? <div className="mt-4">{operationControls}</div> : <details data-panel="custom-setup" className="mt-4">
+            <summary className="min-h-8 cursor-pointer content-center text-sm font-medium">Custom Setup</summary>
+            <div className="mt-4">{operationControls}</div>
+          </details>}
+      </div>
+    </WorkspacePanel>
+    <WorkspacePanel id="learning-panel" title="Learning Tools" open={activePanel === 'learning'} onClose={() => setActivePanel(null)} trigger={learningTrigger} initialFocus='[data-mode][aria-pressed="true"]'>
+      <HoverLift><section data-panel="learning-tools" aria-labelledby="learning-panel-title" className="space-y-5">
+        <p className="text-sm text-slate-600 dark:text-slate-300">{lesson.description}</p>
         <div className="mt-5 space-y-6">
-          <section aria-label="Learning mode" data-reveal="learning-mode" className="space-y-3">
+          <section aria-label="Learning mode" className="space-y-3">
             <h3 className="font-display text-base font-semibold">Learning Mode</h3>
             <div className="flex flex-wrap gap-2">
               {modes.map(item => <button type="button" key={item.id} data-mode={item.id} aria-pressed={mode === item.id}
@@ -316,7 +328,7 @@ export default function App() {
             <p className="text-sm text-slate-600 dark:text-slate-300">{modes.find(item => item.id === mode)!.description}</p>
           </section>
 
-          <section aria-label="Playback options" data-reveal="playback-options" className="flex flex-wrap items-end gap-4">
+          <section aria-label="Playback options" className="flex flex-wrap items-end gap-4">
             <div className="space-y-2">
               <h3 className="text-sm font-medium">Step Detail</h3>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Step detail">
@@ -327,7 +339,7 @@ export default function App() {
               </div>
             </div>
             <label className="grid gap-2 text-sm font-medium">Speed
-              <Dropdown label="Playback Speed" className="w-28" value={String(speed)} onChange={value => setSpeed(Number(value) as 0.5 | 1 | 2)}
+              <Dropdown label="Playback Speed" icon={<Gauge size={18} />} className="w-36" value={String(speed)} onChange={value => setSpeed(Number(value) as 0.5 | 1 | 2)}
                 options={[{ value: '0.5', label: '0.5×' }, { value: '1', label: '1×' }, { value: '2', label: '2×' }]} />
             </label>
           </section>
@@ -338,7 +350,7 @@ export default function App() {
           </details>}
 
           <section aria-label="Experiments" className="space-y-3">
-            <h3 data-reveal="experiments-heading" className="flex items-center gap-2 font-display text-base font-semibold"><FlaskConical size={18} />Experiments</h3>
+            <h3 className="flex items-center gap-2 font-display text-base font-semibold"><FlaskConical size={18} />Experiments</h3>
             <p className="text-sm text-slate-600 dark:text-slate-300">Each experiment replaces the current example.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {experimentsFor(lesson).map(experiment => <HoverLift key={experiment.id} disabled={loading} reveal="experiment"><button type="button" data-experiment={experiment.id} disabled={loading}
@@ -357,8 +369,7 @@ export default function App() {
           {showComparison && <HoverLift reveal="comparison"><ComparisonLab /></HoverLift>}
         </div>
       </section></HoverLift>
-    </main>
-    </div>
+    </WorkspacePanel>
     <GitHubLink />
   </div>;
 }
