@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/
 import type { SimulationParams, SimulationStep, SimulationTrace, VisualEntity } from '../types/traceTypes';
 import { LinkedNodeCard } from './LinkedNodeCard';
 import { CanvasState } from './CanvasState';
+import { DiagramHeading, DiagramReference, diagramState } from './DiagramCard';
 import { OPERATION_LABELS } from '../data/curriculum';
 
 const SPRING = { type: 'spring' as const, stiffness: 150, damping: 24 };
@@ -18,7 +19,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
   const [selected, setSelected] = useState<string[]>([]);
   const [editValue, setEditValue] = useState('');
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [transfer, setTransfer] = useState<{ fromX: number; toX: number; y: number; value: number | string | null } | null>(null);
+  const [transfer, setTransfer] = useState<{ fromX: number; toX: number; y: number; width: number; height: number; value: number | string | null } | null>(null);
   const reduced = useReducedMotion();
   const [compactNodes, setCompactNodes] = useState(() => window.matchMedia('(max-width:639px)').matches);
   useEffect(() => {
@@ -50,20 +51,20 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
     const to = stage.querySelector<HTMLElement>(`[data-slot="${index}"]`);
     if (!from || !to) return;
     const origin = stage.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-    setTransfer({ fromX: a.left - origin.left + stage.scrollLeft, toX: b.left - origin.left + stage.scrollLeft, y: b.top - origin.top + stage.scrollTop, value: step.nodes.find(n => n.index === index)?.val ?? null });
+    setTransfer({ fromX: a.left - origin.left + stage.scrollLeft, toX: b.left - origin.left + stage.scrollLeft, y: b.top - origin.top + stage.scrollTop, width: b.width, height: b.height, value: step.nodes.find(n => n.index === index)?.val ?? null });
   }, [trace, step, kind, reduced]);
   const select = (node: VisualEntity) => {
     setSelected(previous => previous.includes(node.id) ? previous.filter(id => id !== node.id) : graph ? [...previous.slice(-1), node.id] : [node.id]);
     setEditValue(String(node.val ?? ''));
   };
-  const tone = (node: VisualEntity) => `algo-node rounded-xl border shadow-xs ${selected.includes(node.id) ? 'ring-2 ring-cyan-600 ring-offset-2 dark:ring-offset-slate-900' : ''} ${node.highlight_state === 'active' ? 'algo-node-active border-sage-600 bg-sage-100 text-slate-950 dark:bg-sage-950 dark:text-sage-100' : node.highlight_state === 'verified' ? 'algo-node-verified border-emerald-500 bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100' : node.val !== null ? 'border-sage-300 bg-sage-50 text-slate-900 dark:border-sage-700 dark:bg-sage-950 dark:text-sage-100' : 'border-dashed border-slate-300 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'}`;
+  const tone = (node: VisualEntity) => `algo-node diagram-card ${selected.includes(node.id) ? 'ring-2 ring-cyan-600 ring-offset-2 dark:ring-offset-slate-900' : ''} ${node.highlight_state === 'active' ? 'algo-node-active' : node.highlight_state === 'verified' ? 'algo-node-verified' : ''}`;
   const nodeProps = (node: VisualEntity) => ({ 'data-node-id': node.id, 'data-node-value': String(node.val), 'aria-label': `Select ${graph ? 'vertex' : 'value'} ${node.val ?? 'empty slot'}`, 'aria-pressed': selected.includes(node.id), onClick: () => select(node) });
-  const cell = (node: VisualEntity) => <button type="button" {...nodeProps(node)} data-slot={node.index} className={`${tone(node)} relative min-h-24 w-24 p-2 text-center`}>
-    {kind === 'queue' && node.role_label.includes('FRONT') && <motion.span layoutId="queue-front-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -top-3 left-0 rounded-full bg-cyan-700 px-2 py-1 text-[12px] font-bold text-white">FRONT</motion.span>}
-    {kind === 'queue' && node.role_label.includes('REAR') && <motion.span layoutId="queue-rear-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -bottom-3 right-0 rounded-full bg-sage-700 px-2 py-1 text-[12px] font-bold text-white">REAR</motion.span>}
-    <span className="block font-mono text-[12px] font-semibold">{node.role_label}</span>
-    <AnimatePresence mode="popLayout" initial={false}><motion.strong key={String(node.val)} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: kind === 'stack' ? -40 : 18 }} transition={{ duration: reduced ? 0 : 0.5 }} className="my-2 block font-mono text-xl">{node.val ?? '∅'}</motion.strong></AnimatePresence>
-    <span className="block text-[12px] opacity-75">{node.status_tag}</span>
+  const cell = (node: VisualEntity) => <button type="button" {...nodeProps(node)} data-slot={node.index} data-state={diagramState(node)} className={`${tone(node)} diagram-cell relative text-center`}>
+    {kind === 'queue' && node.role_label.includes('FRONT') && <motion.span layoutId="queue-front-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -top-7 left-0 rounded-full bg-cyan-700 px-2 py-1 text-[12px] font-bold text-white">FRONT</motion.span>}
+    {kind === 'queue' && node.role_label.includes('REAR') && <motion.span layoutId="queue-rear-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute top-full right-0 mt-1 rounded-full bg-sage-700 px-2 py-1 text-[12px] font-bold text-white">REAR</motion.span>}
+    <DiagramHeading node={node} />
+    <AnimatePresence mode="popLayout" initial={false}><motion.strong key={String(node.val)} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: kind === 'stack' ? -40 : 18 }} transition={{ duration: reduced ? 0 : 0.5 }} data-card-value data-long-value={String(node.val).length > 6} className="diagram-card-value">{node.val ?? '∅'}</motion.strong></AnimatePresence>
+    <DiagramReference node={node} />
   </button>;
   const gap = (index: number) => <button type="button" aria-label={`Insert at index ${index}`} disabled={!editable} className="insertion-gap" onClick={() => onInsert(index)}><Plus size={15} /></button>;
   const capacity = step.nodes.length;
@@ -71,12 +72,14 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
   const pair = selected.map(id => step.nodes.find(n => n.id === id)).filter(Boolean) as VisualEntity[];
   const canEditValue = kind === 'dynamic_array' && selectedNode?.val !== null;
   const transition = reduced ? { duration: 0 } : SPRING;
+  const networkHeight = graph ? Math.max(360, step.nodes.length * 50) : Math.max(480, new Set(step.nodes.map(n => n.tree_y)).size * 170);
+  const networkY = (node: VisualEntity) => graph ? node.tree_y! : node.tree_y! * (networkHeight - 104) / networkHeight;
   const drawEdges = (tree: boolean) => <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label={tree ? 'Tree references' : 'Undirected graph edges'}>
     {step.edges.map(edge => {
       const from = step.nodes.find(n => n.id === edge.from_id), to = step.nodes.find(n => n.id === edge.to_id);
       if (!from || !to) return null;
       const active = from.highlight_state === 'active' || to.highlight_state === 'active';
-      return <motion.line key={edge.id} data-edge={edge.id} initial={{ pathLength: 0, opacity: 0 }} animate={{ x1: from.tree_x!, y1: from.tree_y! + (tree ? 7 : 0), x2: to.tree_x!, y2: to.tree_y!, pathLength: 1, opacity: 1 }} transition={transition} stroke={active ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth={active ? 0.8 : 0.45} strokeDasharray={active ? '2 1' : undefined} />;
+      return <motion.line key={edge.id} data-edge={edge.id} initial={{ pathLength: 0, opacity: 0 }} animate={{ x1: from.tree_x!, y1: networkY(from) + (tree ? 104 / networkHeight * 100 : 0), x2: to.tree_x!, y2: networkY(to), pathLength: 1, opacity: 1 }} transition={transition} stroke={active ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth={active ? 0.8 : 0.45} strokeDasharray={active ? '2 1' : undefined} />;
     })}
   </svg>;
   return <MotionConfig reducedMotion="user"><section aria-label="Algorithm visualization" aria-busy={false} className="play-panel min-w-0 overflow-hidden">
@@ -86,15 +89,18 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
     </div>
     <div data-canvas-body className="canvas-body">
     <div data-canvas-stage ref={stageRef} className="algo-dot-grid relative min-h-[350px] overflow-auto p-3 sm:min-h-[390px] sm:p-5" aria-label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
-      {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex h-24 w-24 flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
+      {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" style={{ width: transfer.width, height: transfer.height }} initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
       {step.nodes.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-slate-500 dark:text-slate-400"><span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700"><Plus size={24} /></span><p className="text-sm">A little space for your next idea.</p><p className="text-xs">Try an example, or start with an empty structure.</p>{linked && gap(0)}</div>
-        : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(300, step.nodes.length * 28) : Math.max(300, step.nodes.length * 55), height: graph ? Math.max(320, step.nodes.length * 28) : Math.max(320, new Set(step.nodes.map(n => n.tree_y)).size * 90) }}>
+        : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(340, step.nodes.length * 50) : Math.max(360, step.nodes.length * 70), height: networkHeight }}>
           {drawEdges(!graph)}
-          <AnimatePresence>{step.nodes.map(node => <motion.div key={node.id} initial={{ opacity: 0, scale: 0.5 }} animate={{ left: `${node.tree_x}%`, top: `${node.tree_y}%`, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={transition} className={`absolute ${graph ? '-translate-y-1/2' : ''} -translate-x-1/2 text-center`}>
-            <button type="button" {...nodeProps(node)} data-vertex={graph ? node.val : undefined} className={`${tone(node)} flex h-16 w-16 items-center justify-center ${graph ? 'rounded-full!' : ''}`}><strong className="font-mono text-sm">{node.val}</strong></button>
-            <span className="mt-1 block rounded bg-white/90 px-1 font-mono text-[12px] text-slate-600 dark:bg-slate-900/90 dark:text-slate-200">{node.role_label}</span>
+          <AnimatePresence>{step.nodes.map(node => <motion.div key={node.id} initial={{ opacity: 0, scale: 0.5 }} animate={{ left: `${node.tree_x}%`, top: `${networkY(node)}%`, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={transition} className={`absolute ${graph ? '-translate-y-1/2' : ''} -translate-x-1/2 text-center`}>
+            <button type="button" {...nodeProps(node)} data-vertex={graph ? node.val : undefined} data-state={diagramState(node)} className={`${tone(node)} ${graph ? 'diagram-orb' : 'diagram-tree-node'}`}>
+              <DiagramHeading node={node} compact={graph} />
+              <strong data-card-value className="diagram-card-value">{node.val}</strong>
+              <DiagramReference node={node} vertex={graph} />
+            </button>
           </motion.div>)}</AnimatePresence>
-        </div> : linked ? <div className="relative mx-auto min-h-80" style={{ width: step.nodes.length * linkedPitch + 44 }}>
+        </div> : linked ? <div className="diagram-sequence relative mx-auto min-h-80" style={{ width: step.nodes.length * linkedPitch + 44 }}>
           <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-label="Node references">
             <defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" /></marker></defs>
             {step.nodes.flatMap((node, i) => (['next_addr', ...(kind === 'doubly_linked_list' ? ['prev_addr'] : [])] as ('next_addr' | 'prev_addr')[]).map(field => {
@@ -103,7 +109,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
               const width = linkedWidth, pitch = linkedPitch;
               const back = field === 'prev_addr';
               const x1 = 22 + i * pitch + (back ? 0 : width), x2 = 22 + target * pitch + (back ? width : 0);
-              const y = back ? 206 : 150;
+              const y = back ? 184 : 160;
               const bend = Math.abs(target - i) > 1 || (back ? target > i : target < i);
               return <motion.path key={`${node.id}-${field}`} data-edge={`${node.id}-${field}`} initial={{ opacity: 0, pathLength: 0 }} animate={{ d: bend ? `M ${x1} ${y} C ${x1} ${y-90}, ${x2} ${y-90}, ${x2} ${y}` : `M ${x1} ${y} L ${x2} ${y}`, opacity: 1, pathLength: 1 }} transition={transition} fill="none" stroke={node.highlight_state === 'active' ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth="2" markerEnd={`url(#${markerId})`} />;
             }))}
@@ -115,14 +121,16 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
           </motion.div>)}</AnimatePresence>
         </div> : kind === 'hash_table' ? <div className="mx-auto max-w-xl space-y-2">{step.nodes.map(node => <motion.div layout key={node.id} transition={transition} className="flex items-center gap-3">
           <span className="w-7 shrink-0 text-right font-mono text-xs text-slate-500">{node.index}</span><ArrowRight size={14} className="shrink-0 text-slate-500" />
-          <button type="button" {...nodeProps(node)} className={`${tone(node)} min-h-12 min-w-0 flex-1 break-words px-4 py-3 text-left font-mono text-xs`}>{node.val ?? 'Empty Bucket'}{node.highlight_state === 'active' && <span className="ml-2 text-[12px]">← CURRENT</span>}</button>
-        </motion.div>)}</div> : kind === 'queue' && capacity <= 12 ? <div className="relative mx-auto" style={{ width: Math.max(340, capacity * 45), height: Math.max(340, capacity * 45) }}>
+          <button type="button" {...nodeProps(node)} data-state={diagramState(node)} className={`${tone(node)} diagram-bucket min-w-0 flex-1 text-left`}>
+            <DiagramHeading node={node} /><strong data-card-value className="diagram-card-value">{node.val ?? '∅'}</strong><DiagramReference node={node} />
+          </button>
+        </motion.div>)}</div> : kind === 'queue' && capacity <= 12 ? <div className="relative mx-auto my-8" style={{ width: Math.max(400, capacity * 70), height: Math.max(400, capacity * 70) }}>
           <div className="absolute inset-1/4 flex items-center justify-center rounded-full border-2 border-dashed border-slate-200 text-center text-xs text-slate-500 dark:border-slate-700">FIFO<br />↻ Wrap Around</div>
           {step.nodes.map((node, i) => { const angle = 2 * Math.PI * i / capacity - Math.PI / 2; return <motion.div key={node.id} animate={{ left: `${50 + 35 * Math.cos(angle)}%`, top: `${50 + 35 * Math.sin(angle)}%` }} transition={transition} className="absolute -translate-x-1/2 -translate-y-1/2">{cell(node)}</motion.div>; })}
-        </div> : kind === 'stack' ? <div className="mx-auto flex w-48 flex-col-reverse gap-2 border-x-2 border-b-2 border-slate-300 p-3 dark:border-slate-600">
-          <AnimatePresence mode="popLayout">{step.nodes.filter(n => n.val !== null).map(node => <motion.button type="button" key={node.id} {...nodeProps(node)} layout initial={{ opacity: 0, y: -60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -60 }} transition={transition} className={`${tone(node)} flex min-h-12 items-center justify-between px-3 py-2`}><span className="text-[12px]">{node.role_label}</span><strong className="font-mono">{node.val}</strong></motion.button>)}</AnimatePresence>
+        </div> : kind === 'stack' ? <div className="mx-auto flex w-52 flex-col-reverse gap-2 border-x-2 border-b-2 border-slate-300 p-3 dark:border-slate-600">
+          <AnimatePresence mode="popLayout">{step.nodes.filter(n => n.val !== null).map(node => <motion.button type="button" key={node.id} {...nodeProps(node)} layout initial={{ opacity: 0, y: -60 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -60 }} transition={transition} data-state={diagramState(node)} className={`${tone(node)} diagram-stack-node`}><DiagramHeading node={node} /><strong data-card-value className="diagram-card-value">{node.val}</strong><DiagramReference node={node} /></motion.button>)}</AnimatePresence>
           {!step.nodes.some(n => n.val !== null) && <p className="py-10 text-center text-xs text-slate-500">Empty Stack</p>}
-        </div> : <div className="flex min-h-80 w-max min-w-full items-center justify-center gap-2">
+        </div> : <div className="diagram-sequence flex min-h-80 w-max min-w-full items-center justify-center gap-2">
           <AnimatePresence mode="popLayout">{step.nodes.map((node, i) => <motion.div key={node.id} layout transition={transition} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} className="flex items-center gap-2">
             {kind === 'dynamic_array' && i <= (trace.metadata.final_values as number[]).length && gap(i)}{cell(node)}
           </motion.div>)}</AnimatePresence>
