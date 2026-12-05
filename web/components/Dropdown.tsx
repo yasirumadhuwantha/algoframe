@@ -4,10 +4,10 @@ import { Check, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface Option { value: string; label: string; disabled?: boolean }
-interface Props { label: string; value: string; options: Option[]; onChange: (value: string) => void; className?: string; icon?: ReactNode }
+interface Props { label: string; value: string; options: Option[]; onChange: (value: string) => void; className?: string; icon?: ReactNode; invalid?: boolean; describedBy?: string }
 
 /** Select-only combobox: focus stays on the trigger while the list is open. */
-export function Dropdown({ label, value, options, onChange, className = '', icon }: Props) {
+export function Dropdown({ label, value, options, onChange, className = '', icon, invalid, describedBy }: Props) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -60,6 +60,7 @@ export function Dropdown({ label, value, options, onChange, className = '', icon
   };
   return <>
     <button ref={trigger} type="button" role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open}
+      aria-invalid={invalid || undefined} aria-describedby={describedBy}
       aria-controls={open ? id : undefined} aria-activedescendant={open ? `${id}-${active}` : undefined}
       className={`modern-select ${className}`} onClick={() => open ? setOpen(false) : show()}
       onBlur={event => { if (!menu.current?.contains(event.relatedTarget as Node)) setOpen(false); }}

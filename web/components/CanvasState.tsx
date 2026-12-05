@@ -1,7 +1,7 @@
 import { Activity, Check, Minus } from 'lucide-react';
 import type { SimulationStep, StructureType } from '../types/traceTypes';
 
-/** Read-only state occupies its own corner space, never the diagram's hit area. */
+/** Read-only state floats above the canvas without reducing its drawing area. */
 export function CanvasState({ step, structure }: { step: SimulationStep; structure: StructureType }) {
   const variables = Object.entries(step.variables ?? {});
   if (!variables.length) return null;

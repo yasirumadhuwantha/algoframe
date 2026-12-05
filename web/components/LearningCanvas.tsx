@@ -1,21 +1,27 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, Plus, X } from 'lucide-react';
+import { Activity, ArrowRight, Check, CircleDot, Plus, X } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import type { SimulationParams, SimulationStep, SimulationTrace, VisualEntity } from '../types/traceTypes';
 import { LinkedNodeCard } from './LinkedNodeCard';
 import { CanvasState } from './CanvasState';
+import { CanvasViewport } from './CanvasViewport';
+import { previewTargets } from '../data/preview';
 import { DiagramHeading, DiagramReference, diagramState } from './DiagramCard';
-import { OPERATION_LABELS } from '../data/curriculum';
+import { operationLabel as getOperationLabel } from '../data/operations';
 
 const SPRING = { type: 'spring' as const, stiffness: 150, damping: 24 };
 interface Props {
-  trace: SimulationTrace; step: SimulationStep; narration: { title: string; text: string }; editable: boolean;
+  trace: SimulationTrace; step: SimulationStep; editable: boolean;
   onInsert: (index: number) => void; onEdit: (index: number, value: number) => void;
   onAction: (operation: string, patch?: Partial<SimulationParams>) => void;
   toolbar?: ReactNode;
+  playback?: ReactNode;
+  operationDisplayLabel?: string;
+  preview?: { params: SimulationParams; label: string } | null;
+  onCancelPreview?: () => void; onRunPreview?: () => void;
 }
-export function LearningCanvas({ trace, step, narration, editable, onInsert, onEdit, onAction, toolbar }: Props) {
+export function LearningCanvas({ trace, step, editable, onInsert, onEdit, onAction, toolbar, playback, operationDisplayLabel, preview, onCancelPreview, onRunPreview }: Props) {
   const [selected, setSelected] = useState<string[]>([]);
   const [editValue, setEditValue] = useState('');
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -30,14 +36,22 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
   }, []);
   const markerId = useId().replace(/:/g, '');
   const kind = trace.structure;
-  const operationLabel = OPERATION_LABELS[String(trace.metadata.operation)];
+  const targets = preview ? previewTargets(preview.params, step) : null;
+  const operationLabel = operationDisplayLabel ?? getOperationLabel(kind, String(trace.metadata.operation));
   const title = operationLabel ? `${trace.title.split(' · ')[0]} · ${operationLabel}` : trace.title;
+  const StatusIcon = step.execution_status === 'COMPLETED' ? Check : step.execution_status === 'READY' ? CircleDot : Activity;
   const selectedNode = step.nodes.find(n => n.id === selected.at(-1));
   const graph = kind === 'graph';
+  const hasGraphTraversal = graph && (['order', 'queue'].some(key => Array.isArray(step.variables?.[key])) || typeof step.variables?.stack === 'string');
   const linked = kind.includes('linked_list');
   const linkedWidth = kind === 'doubly_linked_list' ? compactNodes ? 248 : 304 : 208;
   const linkedPitch = linkedWidth + (kind === 'doubly_linked_list' ? 66 : 67);
   useEffect(() => { setSelected([]); }, [trace]);
+  useEffect(() => {
+    if (!preview) return;
+    const frame = requestAnimationFrame(() => stageRef.current?.querySelector<HTMLElement>('[data-preview]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'instant' : 'smooth' }));
+    return () => cancelAnimationFrame(frame);
+  }, [preview, reduced]);
   useLayoutEffect(() => {
     setTransfer(null);
     if (kind !== 'dynamic_array' || reduced || !stageRef.current) return;
@@ -50,15 +64,17 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
     const from = stage.querySelector<HTMLElement>(`[data-slot="${source}"]`);
     const to = stage.querySelector<HTMLElement>(`[data-slot="${index}"]`);
     if (!from || !to) return;
-    const origin = stage.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
-    setTransfer({ fromX: a.left - origin.left + stage.scrollLeft, toX: b.left - origin.left + stage.scrollLeft, y: b.top - origin.top + stage.scrollTop, width: b.width, height: b.height, value: step.nodes.find(n => n.index === index)?.val ?? null });
+    const content = stage.querySelector<HTMLElement>('[data-diagram-content]')!;
+    const origin = content.getBoundingClientRect(), a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const scale = origin.width / content.offsetWidth || 1;
+    setTransfer({ fromX: (a.left - origin.left) / scale, toX: (b.left - origin.left) / scale, y: (b.top - origin.top) / scale, width: b.width / scale, height: b.height / scale, value: step.nodes.find(n => n.index === index)?.val ?? null });
   }, [trace, step, kind, reduced]);
   const select = (node: VisualEntity) => {
     setSelected(previous => previous.includes(node.id) ? previous.filter(id => id !== node.id) : graph ? [...previous.slice(-1), node.id] : [node.id]);
     setEditValue(String(node.val ?? ''));
   };
   const tone = (node: VisualEntity) => `algo-node diagram-card ${selected.includes(node.id) ? 'ring-2 ring-cyan-600 ring-offset-2 dark:ring-offset-slate-900' : ''} ${node.highlight_state === 'active' ? 'algo-node-active' : node.highlight_state === 'verified' ? 'algo-node-verified' : ''}`;
-  const nodeProps = (node: VisualEntity) => ({ 'data-node-id': node.id, 'data-node-value': String(node.val), 'aria-label': `Select ${graph ? 'vertex' : 'value'} ${node.val ?? 'empty slot'}`, 'aria-pressed': selected.includes(node.id), onClick: () => select(node) });
+  const nodeProps = (node: VisualEntity) => ({ 'data-node-id': node.id, 'data-node-value': String(node.val), 'data-preview': targets?.ids.includes(node.id) ? targets.kind : undefined, 'aria-label': `Select ${graph ? 'vertex' : 'value'} ${node.val ?? 'empty slot'}`, 'aria-pressed': selected.includes(node.id), onClick: () => select(node) });
   const cell = (node: VisualEntity) => <button type="button" {...nodeProps(node)} data-slot={node.index} data-state={diagramState(node)} className={`${tone(node)} diagram-cell relative text-center`}>
     {kind === 'queue' && node.role_label.includes('FRONT') && <motion.span layoutId="queue-front-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute -top-7 left-0 rounded-full bg-cyan-700 px-2 py-1 text-[12px] font-bold text-white">FRONT</motion.span>}
     {kind === 'queue' && node.role_label.includes('REAR') && <motion.span layoutId="queue-rear-marker" transition={reduced ? { duration: 0 } : SPRING} className="pointer-events-none absolute top-full right-0 mt-1 rounded-full bg-sage-700 px-2 py-1 text-[12px] font-bold text-white">REAR</motion.span>}
@@ -66,7 +82,7 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
     <AnimatePresence mode="popLayout" initial={false}><motion.strong key={String(node.val)} initial={{ opacity: 0, y: -18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: kind === 'stack' ? -40 : 18 }} transition={{ duration: reduced ? 0 : 0.5 }} data-card-value data-long-value={String(node.val).length > 6} className="diagram-card-value">{node.val ?? '∅'}</motion.strong></AnimatePresence>
     <DiagramReference node={node} />
   </button>;
-  const gap = (index: number) => <button type="button" aria-label={`Insert at index ${index}`} disabled={!editable} className="insertion-gap" onClick={() => onInsert(index)}><Plus size={15} /></button>;
+  const gap = (index: number) => <button type="button" data-preview={preview?.params.operation === 'insert' && preview.params.insertIndex === index ? 'insert' : undefined} aria-label={`Insert at index ${index}`} disabled={!editable} className="insertion-gap" onClick={() => onInsert(index)}><Plus size={15} /></button>;
   const capacity = step.nodes.length;
   const currentIndex = selectedNode ? step.nodes.indexOf(selectedNode) : -1;
   const pair = selected.map(id => step.nodes.find(n => n.id === id)).filter(Boolean) as VisualEntity[];
@@ -79,16 +95,27 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
       const from = step.nodes.find(n => n.id === edge.from_id), to = step.nodes.find(n => n.id === edge.to_id);
       if (!from || !to) return null;
       const active = from.highlight_state === 'active' || to.highlight_state === 'active';
-      return <motion.line key={edge.id} data-edge={edge.id} initial={{ pathLength: 0, opacity: 0 }} animate={{ x1: from.tree_x!, y1: networkY(from) + (tree ? 104 / networkHeight * 100 : 0), x2: to.tree_x!, y2: networkY(to), pathLength: 1, opacity: 1 }} transition={transition} stroke={active ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth={active ? 0.8 : 0.45} strokeDasharray={active ? '2 1' : undefined} />;
+      return <motion.line key={edge.id} data-edge={edge.id} data-preview-edge={!!targets && targets.ids.includes(from.id) && targets.ids.includes(to.id)} initial={{ pathLength: 0, opacity: 0 }} animate={{ x1: from.tree_x!, y1: networkY(from) + (tree ? 104 / networkHeight * 100 : 0), x2: to.tree_x!, y2: networkY(to), pathLength: 1, opacity: 1 }} transition={transition} stroke={active ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth={active ? 0.8 : 0.45} strokeDasharray={active ? '2 1' : undefined} />;
     })}
+    {graph && preview?.params.operation === 'add_edge' && targets?.ids.length === 2 && (() => {
+      const a = step.nodes.find(node => node.id === targets.ids[0])!, b = step.nodes.find(node => node.id === targets.ids[1])!;
+      return <line data-preview-edge="true" x1={a.tree_x!} y1={a.tree_y!} x2={b.tree_x!} y2={b.tree_y!} stroke="var(--diagram-edge-active)" strokeWidth="0.8" strokeDasharray="2 1" />;
+    })()}
   </svg>;
-  return <MotionConfig reducedMotion="user"><section aria-label="Algorithm visualization" aria-busy={false} className="play-panel min-w-0 overflow-hidden">
-    <div aria-label="Visualization toolbar" role="group" className="visualization-toolbar flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 sm:px-5 dark:border-slate-800">
+  return <MotionConfig reducedMotion="user"><section aria-label="Algorithm visualization" aria-busy={false} className="visualization-panel play-panel min-w-0 overflow-hidden">
+    <div aria-label="Visualization toolbar" role="group" className="visualization-toolbar border-b border-slate-200 px-4 py-3 sm:px-5 dark:border-slate-800">
       <h2 className="min-w-0 font-display text-sm font-bold">{title}</h2>
-      <div className="visualization-actions ml-auto flex shrink-0 items-center gap-2"><span className="execution-badge rounded-full bg-cyan-50 px-3 py-1 font-mono text-[12px] font-semibold text-cyan-800 dark:bg-cyan-950 dark:text-cyan-200">{step.execution_status}</span>{toolbar}</div>
+      {playback && <div className="visualization-playback">{playback}</div>}
+      <div className="visualization-actions ml-auto flex shrink-0 items-center gap-2"><span className="execution-badge" data-status={step.execution_status.toLowerCase()}><StatusIcon size={16} aria-hidden="true" />{step.execution_status}</span>{toolbar}</div>
     </div>
     <div data-canvas-body className="canvas-body">
-    <div data-canvas-stage ref={stageRef} className="algo-dot-grid relative min-h-[350px] overflow-auto p-3 sm:min-h-[390px] sm:p-5" aria-label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
+    {preview && <div data-operation-preview className="operation-preview" role="region" aria-label="Operation preview">
+      <span className="preview-value" aria-label="Proposed value">{['insert', 'push', 'enqueue', 'add_vertex'].includes(preview.params.operation ?? '') ? preview.params.insertValue : <Activity size={20} aria-hidden="true" />}</span>
+      <div className="min-w-0 flex-1"><strong>{preview.label}</strong><span>Preview</span></div>
+      <button type="button" className="play-chip" aria-label="Run preview" onClick={onRunPreview}>Run</button>
+      <button type="button" className="play-icon" aria-label="Cancel preview" onClick={onCancelPreview}><X size={20} aria-hidden="true" /></button>
+    </div>}
+    <CanvasViewport stageRef={stageRef} overlay={<CanvasState step={step} structure={kind} />} label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
       {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" style={{ width: transfer.width, height: transfer.height }} initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
       {step.nodes.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-slate-500 dark:text-slate-400"><span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700"><Plus size={24} /></span><p className="text-sm">A little space for your next idea.</p><p className="text-xs">Try an example, or start with an empty structure.</p>{linked && gap(0)}</div>
         : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(340, step.nodes.length * 50) : Math.max(360, step.nodes.length * 70), height: networkHeight }}>
@@ -136,12 +163,10 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
           </motion.div>)}</AnimatePresence>
           {kind === 'dynamic_array' && (trace.metadata.final_values as number[]).length === capacity && gap(capacity)}
         </div>}
+    </CanvasViewport>
     </div>
-    <CanvasState step={step} structure={kind} />
-    </div>
-    <div className="space-y-4 border-t border-slate-200 p-5 dark:border-slate-800">
-      <div className="flex gap-3" aria-live="polite" aria-atomic="true"><span className="mt-0.5 h-8 w-1 shrink-0 rounded-full bg-sage-500" /><div><h3 className="text-sm font-bold">{narration.title}</h3><p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{narration.text}</p></div></div>
-      {graph && <div className="flex flex-wrap gap-2 text-xs">{['order', 'queue'].filter(key => Array.isArray(step.variables?.[key])).map(key => <span key={key} className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>{key === 'order' ? 'Visited' : 'Waiting Queue'}:</strong> {(key === 'queue' ? (step.variables![key] as number[]).slice(Number(step.variables?.front ?? 0)) : step.variables![key] as number[]).join(' → ') || 'empty'}</span>)}{typeof step.variables?.stack === 'string' && <span className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>DFS Stack:</strong> {step.variables.stack.replace('items', 'iterator frames')}</span>}</div>}
+    {(selectedNode || hasGraphTraversal) && <div data-canvas-details className="space-y-4 border-t border-slate-200 p-5 dark:border-slate-800">
+      {hasGraphTraversal && <div className="flex flex-wrap gap-2 text-xs">{['order', 'queue'].filter(key => Array.isArray(step.variables?.[key])).map(key => <span key={key} className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>{key === 'order' ? 'Visited' : 'Waiting Queue'}:</strong> {(key === 'queue' ? (step.variables![key] as number[]).slice(Number(step.variables?.front ?? 0)) : step.variables![key] as number[]).join(' → ') || 'empty'}</span>)}{typeof step.variables?.stack === 'string' && <span className="rounded-lg bg-slate-100 px-3 py-2 dark:bg-slate-800"><strong>DFS Stack:</strong> {step.variables.stack.replace('items', 'iterator frames')}</span>}</div>}
       {selectedNode ? <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 dark:border-cyan-800 dark:bg-cyan-950/50">
         <div className="flex items-start justify-between gap-2"><p className="text-xs"><strong>Selected:</strong> {selectedNode.val ?? 'Empty Slot'} · {selectedNode.role_label}</p><button type="button" className="play-icon" aria-label="Clear selection" onClick={() => setSelected([])}><X size={16} /></button></div>
         {editable ? <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -156,6 +181,6 @@ export function LearningCanvas({ trace, step, narration, editable, onInsert, onE
         </div> : <p className="mt-2 text-xs">Finish playback to edit this structure. You can still inspect each element.</p>}
         <details className="play-details mt-3"><summary>Memory &amp; References</summary><p className="mt-2 break-all font-mono text-[12px]">Illustrative Address: {selectedNode.addr} {linked ? ` · next: ${selectedNode.next_addr ?? 'None'} · prev: ${selectedNode.prev_addr ?? 'None'}` : ''}</p></details>
       </div> : null}
-    </div>
+    </div>}
   </section></MotionConfig>;
 }

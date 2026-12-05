@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withApp } from './session.mjs';
 
-test('workspace removes redundant copy and shows live graphical state outside the drawing area', {timeout:60000}, async () => withApp(async ({browser,ui,click,finish}) => {
+test('workspace removes redundant copy and shows live graphical state floating over the full drawing area', {timeout:60000}, async () => withApp(async ({browser,ui,click,finish}) => {
   const copy=await browser.evaluate('document.querySelector("main").textContent');
   for(const removed of ['Reset Example','Result:','Python Variables & Instruction','Select an element to inspect','Up to 24 integers']) assert.ok(!copy.includes(removed),`Remove redundant interface copy: ${removed}`);
   await ui(`!!document.querySelector('[aria-label="Live variables"]')`);
@@ -14,8 +14,8 @@ test('workspace removes redundant copy and shows live graphical state outside th
   for(const width of [1536,1280,768,390,320]) {
     await browser.call('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<600});
     await ui(`Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--app-header-height'))-document.querySelector('header').getBoundingClientRect().height)<1`);
-    const layout=await browser.evaluate(`(()=>{const d=document.querySelector('[data-canvas-stage]').getBoundingClientRect(),h=document.querySelector('[aria-label="Live variables"]').getBoundingClientRect(),c=document.querySelector('[data-canvas-body]').getBoundingClientRect(),g=document.querySelector('.github-float').getBoundingClientRect();return{separate:h.top>=d.bottom,contained:h.left>=c.left&&h.right<=c.right,clearOfFloatingLink:h.right<=g.left-12,overflow:document.documentElement.scrollWidth>innerWidth};})()`);
-    assert.deepEqual(layout,{separate:true,contained:true,clearOfFloatingLink:true,overflow:false});
+    const layout=await browser.evaluate(`(()=>{const d=document.querySelector('[data-canvas-stage]').getBoundingClientRect(),h=document.querySelector('[aria-label="Live variables"]').getBoundingClientRect(),c=document.querySelector('[data-canvas-body]').getBoundingClientRect();return{overlay:h.top>=d.top&&h.bottom<=d.bottom+1,contained:h.left>=c.left&&h.right<=c.right,stacked:getComputedStyle(document.querySelector('.canvas-state-dock')).position==='absolute',overflow:document.documentElement.scrollWidth>innerWidth};})()`);
+    assert.deepEqual(layout,{overlay:true,contained:true,stacked:true,overflow:false});
   }
   await browser.evaluate(`document.querySelector('[data-slot="0"]').click()`);
   assert.ok(await browser.evaluate(`!!document.querySelector('[aria-label="Edit selected value"]')`),'The state display must not block node selection');

@@ -22,37 +22,6 @@ export function conceptFrames(trace: SimulationTrace): number[] {
   return frames;
 }
 
-export function describeStep(trace: SimulationTrace, index: number): { title: string; text: string } {
-  const step = trace.steps[index - 1];
-  const previous = trace.steps[index - 2];
-  const op = String(trace.metadata.operation);
-  const vars = step.variables ?? {};
-  if (!previous) return { title: 'Start Here', text: op === 'define' ? 'Build the structure, one value at a time.' : 'This is the starting structure. Follow the highlighted values as the operation runs.' };
-  if (index === trace.steps.length) return { title: 'All Done', text: op === 'define' ? 'Your structure is ready. Pick an operation or click an element to explore.' : 'The operation is complete. Try another operation, or replay to follow the changes again.' };
-  if (step.nodes.length > previous.nodes.length) return { title: trace.structure === 'dynamic_array' ? 'Make More Room' : 'Create a New Entry', text: trace.structure === 'dynamic_array' ? 'The buffer is full. Allocate more slots before copying the values across.' : 'A new entry appears. Watch how it becomes part of the structure.' };
-  if (step.nodes.length < previous.nodes.length) return { title: 'Remove the Entry', text: 'The entry leaves the structure. Remaining entries keep their relationships.' };
-  const changed = step.nodes.filter(n => previous.nodes.find(old => old.id === n.id)?.val !== n.val);
-  if (changed.length) {
-    const node = changed[0];
-    const line = trace.python_code.split('\n')[step.python_line - 1];
-    if (trace.structure === 'dynamic_array' && /data\[i\] = (data\[i [+-] 1\]|old\[i\])/.test(line)) return { title: line.includes('old[i]') ? 'Copy into the New Buffer' : 'Shift One Value', text: `Copy ${node.val} into slot ${node.index}. ${line.includes('old[i]') ? 'Move each existing value into the larger allocation.' : 'The next slot opens up as values move one position at a time.'}` };
-    if (trace.structure === 'hash_table') return { title: 'Update the Bucket', text: `Bucket ${node.index} now contains ${node.val ?? 'no entries'}. Colliding keys share a chain.` };
-    if (trace.structure === 'queue') return { title: node.val === null ? 'Leave the Front Slot' : 'Fill the Rear Slot', text: node.val === null ? 'Remove the front value. The front marker advances without shifting the other values.' : `Place ${node.val} in slot ${node.index}. The rear wraps to slot 0 when it reaches capacity.` };
-    if (trace.structure === 'stack') return { title: node.val === null ? 'Lift off the Top' : 'Place on the Stack', text: node.val === null ? 'The most recently added value leaves first. The top moves down.' : `Place ${node.val} above the previous values. Only the top is used for push and pop.` };
-    if (step.memory_shift.shifted_elements > previous.memory_shift.shifted_elements) return { title: 'Move One Value', text: `Copy ${node.val} into slot ${node.index}. Copies and shifts make room while preserving the sequence.` };
-    return { title: node.val === null ? 'Clear the Slot' : 'Place the Value', text: node.val === null ? `Slot ${node.index} is now empty.` : `Place ${node.val}${node.index !== null ? ` at index ${node.index}` : ' in the structure'}.` };
-  }
-  const rewired = step.nodes.some(n => {
-    const old = previous.nodes.find(p => p.id === n.id);
-    return old && (n.next_addr !== old.next_addr || n.prev_addr !== old.prev_addr || n.left_addr !== old.left_addr || n.right_addr !== old.right_addr);
-  });
-  if (rewired || JSON.stringify(step.edges) !== JSON.stringify(previous.edges)) return { title: 'Reconnect the Links', text: trace.structure === 'graph' ? 'Update the connection in both directions: this graph is undirected.' : 'Update the highlighted references. The values stay in their nodes while the links change.' };
-  if (Array.isArray(vars.order) && vars.order.length !== (previous.variables?.order as number[] | undefined)?.length) return { title: 'Visit a Vertex', text: `Traversal so far: ${vars.order.join(' → ')}. Each reachable vertex is visited once.` };
-  const active = step.nodes.find(n => n.highlight_state === 'active');
-  if (active) return { title: trace.structure === 'hash_table' ? 'Find the Bucket' : 'Follow the Next Step', text: trace.structure === 'hash_table' ? `The key maps to bucket ${active.index}. Search its chain for a matching key.` : `Focus on ${active.val ?? `slot ${active.index}`}. ${trace.structure === 'binary_tree' ? 'Compare the key: smaller goes left, larger goes right.' : 'This is the position currently being checked or updated.'}` };
-  return { title: 'Check the State', text: 'Update the local bookkeeping before the next visible change. Open Python lines to inspect every instruction.' };
-}
-
 export interface Prediction { question: string; choices: string[]; answer: string; explanation: string }
 export function makePrediction(params: SimulationParams, trace: SimulationTrace): Prediction | null {
   if (params.operation === 'define') return null;

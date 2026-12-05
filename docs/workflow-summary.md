@@ -1,12 +1,13 @@
 # Workflow summary
 
-Updated 2026-12-04. Project facts and commands are in [project context](project-context.md); actual evidence and unfinished work are in [progress](progress.md).
+Updated 2026-12-05. Project facts and commands are in [project context](project-context.md); actual evidence and unfinished work are in [progress](progress.md).
 
 - `AGENTS.md` is the concise entry point. Existing trace invariants and UI conventions remain project-specific references.
 - `.agents/skills/` contains reusable TDD, planning/progress, UI review, security/cleanup, and explicit Git push procedures.
 - Behavior changes begin with acceptance criteria and a focused failing test, then a minimal implementation, refactor, and regressions using existing tools. Documentation changes receive consistency review.
 - `docs/features.md` inventories capabilities. `docs/progress.md` is the single evidence-based progress record; blocked or unverified criteria stay open.
-- `npm run check` runs typecheck, existing lint, engine/workflow tests, build, and development/production HTTP smoke tests in order. Lint is currently another compiler check. Use `npm ci` for the repository dependency lockfile; `start` and `clean` now use portable Node helpers.
+- `npm run check` runs typecheck, existing lint, engine/workflow/workspace tests, build, and development/production HTTP smoke tests in order. Lint is currently another compiler check. Use `npm ci` for the repository dependency lockfile; `start` and `clean` now use portable Node helpers.
+- `npm run test:workspace` uses the installed tsx loader and Node test runner for validation, history and share-link boundaries. Browser regressions cover camera gestures, previews, history, shared replay/clipboard fallback, inline errors, full-height canvas/overlay geometry, hidden scrollbar tracks and the mobile Operations sheet. No new test dependency was added.
 - `npm run test:browser` runs the initialization, cumulative-state, native-slider, theme, playground, and all-topic browser regressions sequentially with Node 22+ and an installed Chromium-family browser. `npm run test:browser:visual` captures responsive evidence into ignored `.local/ui-review/`. Both use isolated test resources and never download a browser; missing support fails explicitly rather than being counted as verified.
 - Theme regressions exercise native View Transitions in both directions, including snapshot stacking, cursor, keyboard activation, interruption and reduced-motion/unsupported-browser fallbacks. Browser commands have bounded waits so renderer stalls fail explicitly; theme snapshots stay under ignored `.local/ui-review/theme-reverse/`.
 - Local startup is `npm run dev` at localhost:3000. New Windows VS Code terminals default to Command Prompt; existing PowerShell terminals can use `npm.cmd`. No machine-wide execution policy changes or API keys are needed for simulations.
@@ -33,3 +34,5 @@ Updated 2026-12-04. Project facts and commands are in [project context](project-
 - Canvas-first guidance puts operations and learning settings behind transient native panels, with modal-local dropdown portals, error retention, successful-run return, direct-insert focus and responsive linked geometry. Verify initial node visibility, closed-on-refresh panels and preserved editing/playback.
 
 Update this brief file and the progress record whenever a rule, skill, or workflow changes.
+
+- Canvas playback review follows the updated UI convention: one shared playback group inside the canvas header, responsive to container width with optional Python, native slider/keyboard behavior and 44 px controls. Keep the global navigation/source offset measurement independent and omit the removed canvas narration block.

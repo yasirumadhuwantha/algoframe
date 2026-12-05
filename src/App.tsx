@@ -6,7 +6,7 @@ import { WorkspacePanel } from '../web/components/WorkspacePanel';
 import { HoverLift } from '../web/components/HoverLift';
 import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
-import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, SlidersHorizontal, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
+import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
 import { LearningCanvas } from '../web/components/LearningCanvas';
 import { ComplexityPanel } from '../web/components/ComplexityPanel';
@@ -15,21 +15,31 @@ import { PlaybackBar } from '../web/components/PlaybackBar';
 import { PredictionCard } from '../web/components/PredictionCard';
 import { ComparisonLab } from '../web/components/ComparisonLab';
 import { LESSONS } from '../web/data/curriculum';
+import { hasPositionChoices, operationLabel } from '../web/data/operations';
+import type { OperationPosition } from '../web/data/operations';
+import { validateOperation, type FieldErrors } from '../web/data/validation';
+import { makeShareURL, readSharedExample } from '../web/data/sharing';
+import { useOperationHistory } from '../web/hooks/useOperationHistory';
 import { readPreference, writePreference } from '../web/data/preferences';
 import type { Lesson } from '../web/data/curriculum';
-import { conceptFrames, describeStep, exampleParams, experimentsFor, makePrediction, nextOperation } from '../web/data/playground';
+import { conceptFrames, exampleParams, experimentsFor, makePrediction, nextOperation } from '../web/data/playground';
 import type { ExperienceMode, Prediction, StepMode } from '../web/data/playground';
 import type { SimulationParams, SimulationTrace } from '../web/types/traceTypes';
 
 export default function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
   useContentReveal(workspaceRef);
+  const [shared] = useState(() => readSharedExample(window.location.search));
+  const history = useOperationHistory();
   const [lesson, setLesson] = useState<Lesson>(() => {
+    if (shared.example) return LESSONS.find(item => item.id === shared.example!.replay.structure)!;
     const saved = readPreference('lesson');
     return LESSONS.find(item => item.id === saved) ?? LESSONS[0];
   });
   const initialLesson = useRef(lesson);
   const [draft, setDraft] = useState(lesson.defaults);
+  const [operationPosition, setOperationPosition] = useState<OperationPosition>('index');
+  const [traceOperationLabel, setTraceOperationLabel] = useState<string>();
   const [valuesText, setValuesText] = useState('');
   const [edgesText, setEdgesText] = useState('');
   const [definitionMode, setDefinitionMode] = useState<'empty' | 'custom'>('empty');
@@ -43,9 +53,14 @@ export default function App() {
   const [isDefined, setIsDefined] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const [activePanel, setActivePanel] = useState<'operations' | 'learning' | null>(null);
+  const [activePanel, setActivePanel] = useState<'operations' | 'learning' | 'share' | null>(null);
   const [operationFocus, setOperationFocus] = useState('[aria-label="Operation"]');
   const operationsTrigger = useRef<HTMLButtonElement | null>(null);
+  const shareTrigger = useRef<HTMLButtonElement | null>(null);
+  const [shareLink, setShareLink] = useState('');
+  const [shareMessage, setShareMessage] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [preview, setPreview] = useState<{ params: SimulationParams; label: string; position: OperationPosition } | null>(null);
   const learningTrigger = useRef<HTMLButtonElement | null>(null);
   const [mode, setMode] = useState<ExperienceMode>('learn');
   const modeRef = useRef(mode); modeRef.current = mode;
@@ -77,10 +92,10 @@ export default function App() {
     measure(); observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run', panelToClose: 'operations' | 'learning' | null = null) => {
+  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run', panelToClose: 'operations' | 'learning' | 'share' | null = null, submittedLabel?: string, replayPosition: OperationPosition = 'index') => {
     controller.current?.abort();
     const request = new AbortController(); controller.current = request;
-    setLoading(true); setError(null); setPlaying(false); setPrediction(null);
+    setLoading(true); setError(null); setFieldErrors({}); setPreview(null); setPlaying(false); setPrediction(null);
     try {
       const response = await fetch('/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params), signal: request.signal });
       const data = await response.json() as SimulationTrace & { error?: string };
@@ -88,7 +103,13 @@ export default function App() {
       if (!data.analysis || data.metadata?.operation !== params.operation || !data.steps?.length) throw new Error('Restart npm run dev to load the updated Python learning API.');
       if (request.signal.aborted) return false;
       if (panelToClose) setActivePanel(current => current === panelToClose ? null : current);
-      setTrace(data); setExecutionId(value => value + 1);
+      const label = submittedLabel ?? operationLabel(params.structure, params.operation ?? 'define');
+      const state: SimulationParams = { ...params, values: data.metadata.final_values as number[],
+        edges: (data.metadata.edges as number[][] | undefined) ?? params.edges,
+        capacity: typeof data.metadata.capacity === 'number' ? data.metadata.capacity : params.capacity,
+        frontIndex: typeof data.metadata.front === 'number' ? data.metadata.front : params.frontIndex };
+      history.record({ trace: data, state, replay: params, label, defined: intent !== 'preview', replayPosition }, ['define', 'insert', 'delete', 'push', 'pop', 'enqueue', 'dequeue', 'add_vertex', 'remove_vertex', 'add_edge', 'remove_edge'].includes(params.operation ?? ''));
+      setTrace(data); setTraceOperationLabel(label); setExecutionId(value => value + 1);
       const quick = intent === 'setup' || modeRef.current === 'explore';
       const challenge = intent === 'run' && modeRef.current === 'predict' ? makePrediction(params, data) : null;
       setPrediction(challenge);
@@ -110,7 +131,24 @@ export default function App() {
     } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load the operation'); return false; }
     finally { if (!request.signal.aborted) setLoading(false); }
   }, []);
-  useEffect(() => { void load(exampleParams(initialLesson.current), 'setup'); return () => controller.current?.abort(); }, [load]);
+  useEffect(() => {
+    if (shared.example) {
+      const example = shared.example;
+      void load(example.replay, 'setup', null, operationLabel(example.replay.structure, example.replay.operation ?? 'define', example.replayPosition), example.replayPosition).then(success => {
+        if (!success) return;
+        setDraft(example.draft); setOperationPosition(example.position); setDefinitionMode('custom');
+        setValuesText(example.draft.values.join(', ')); customValues.current = example.draft.values.join(', ');
+        const edges = example.draft.edges?.map(pair => pair.join('-')).join(', ') ?? '';
+        setEdgesText(edges); customEdges.current = edges;
+      });
+    } else void load(exampleParams(initialLesson.current), 'setup');
+    return () => controller.current?.abort();
+  }, [load]);
+  useEffect(() => {
+    if (!Object.keys(fieldErrors).length || activePanel !== 'operations') return;
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLElement>('#operations-panel [aria-invalid="true"]')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [fieldErrors, activePanel]);
   useEffect(() => {
     if (!playing || !trace || prediction) return;
     if (stepIndex >= trace.steps.length) { setPlaying(false); return; }
@@ -119,10 +157,11 @@ export default function App() {
   }, [playing, trace, speed, frames, stepIndex, prediction]);
   const navigate = (next: number) => {
     if (prediction || loading || !trace) return;
-    setPlaying(false); setStepIndex(Math.max(1, Math.min(trace.steps.length, next)));
+    setPreview(null); setPlaying(false); setStepIndex(Math.max(1, Math.min(trace.steps.length, next)));
   };
   const togglePlayback = () => {
     if (prediction || loading || !trace) return;
+    setPreview(null);
     if (stepIndex === trace.steps.length) setStepIndex(1);
     setPlaying(value => !value);
   };
@@ -139,8 +178,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [trace, stepIndex, frames, prediction, loading]);
   const chooseLesson = (next: Lesson) => {
+    history.clear(); setPreview(null); setFieldErrors({});
+    const address = new URL(window.location.href); if (address.searchParams.has('example')) { address.searchParams.delete('example'); window.history.replaceState(null, '', address); }
     setActivePanel(null); window.scrollTo({ top: 0, behavior: 'instant' });
-    setLesson(next); setDraft(next.defaults); setDefinitionMode('empty'); setIsDefined(false);
+    setLesson(next); setDraft(next.defaults); setOperationPosition('index'); setTraceOperationLabel(undefined); setDefinitionMode('empty'); setIsDefined(false);
     setValuesText(''); setEdgesText(''); setTrace(null); setPrediction(null); setExperimentNote('');
     customValues.current = next.exampleValues.join(', ');
     customEdges.current = next.id === 'graph' ? '0-1, 0-2, 1-3, 2-4' : '';
@@ -149,37 +190,32 @@ export default function App() {
   const chooseDefinition = (next: 'empty' | 'custom') => {
     setDefinitionMode(next); setValuesText(next === 'empty' ? '' : customValues.current); setEdgesText(next === 'empty' ? '' : customEdges.current);
   };
-  const chooseOperation = (operation: string) => {
+  const chooseOperation = (operation: string, position: OperationPosition = 'index') => {
+    if (!lesson.operations.includes(operation) || (position !== 'index' && !hasPositionChoices(lesson.id, operation))) return;
     if (!isDefined && operation !== 'define') return;
     setPlaying(false); setPrediction(null); if (trace && isDefined) setStepIndex(trace.steps.length);
+    setOperationPosition(position); setFieldErrors({}); setPreview(null);
     setDraft(value => ({ ...value, operation }));
     if (operation === 'define') chooseDefinition(definitionMode);
   };
   const prepare = (params: SimulationParams, note = '') => {
+    setOperationPosition('index'); setPreview(null); setFieldErrors({});
     setDraft({ ...params, operation: params.operation === 'define' ? nextOperation(params.structure) : params.operation });
     setDefinitionMode('custom'); setValuesText(params.values.join(', '));
     setEdgesText(params.edges?.map(([u, v]) => `${u}-${v}`).join(', ') ?? ''); setExperimentNote(note);
     void load(params, params.operation === 'define' ? 'setup' : 'run', activePanel);
   };
-  const parseInputs = (): SimulationParams | null => {
-    const empty = draft.operation === 'define' && definitionMode === 'empty';
-    const tokens = empty || !valuesText.trim() ? [] : valuesText.split(',').map(value => value.trim());
-    if (tokens.some(value => !/^-?\d+$/.test(value))) { setError('Enter comma-separated integers, or leave the values empty.'); return null; }
-    const edges: number[][] = [];
-    if (lesson.id === 'graph' && !empty && edgesText.trim()) {
-      for (const item of edgesText.split(',')) {
-        const match = item.match(/^\s*(-?\d+)\s*-\s*(-?\d+)\s*$/);
-        if (!match) { setError('Use edges such as 0-1, 0-2. Each edge needs two integer vertices.'); return null; }
-        edges.push([Number(match[1]), Number(match[2])]);
-      }
-    }
-    return { ...draft, values: tokens.map(Number), edges };
+  const parseInputs = (patch: Partial<SimulationParams> = {}, position = operationPosition): SimulationParams | null => {
+    const result = validateOperation(lesson, { ...draft, ...patch }, valuesText, edgesText, definitionMode, position);
+    setFieldErrors(result.errors);
+    if (!result.params) { setActivePanel('operations'); return null; }
+    setError(null); return result.params;
   };
-  const run = () => { const params = parseInputs(); if (params) { setExperimentNote(''); void load(params, 'run', 'operations'); } };
+  const run = () => { const params = parseInputs(); if (params) { setExperimentNote(''); void load(params, 'run', 'operations', operationLabel(lesson.id, params.operation ?? 'define', operationPosition), operationPosition); } };
   const directAction = (operation: string, patch: Partial<SimulationParams> = {}) => {
-    const params = parseInputs(); if (!params || !isDefined || loading) return;
-    const next = { ...params, ...patch, operation };
-    setDraft(next); setExperimentNote(''); void load(next);
+    const params = parseInputs({ ...patch, operation }, 'index'); if (!params || !isDefined || loading) return;
+    const next = params;
+    setDraft(next); setOperationPosition('index'); setExperimentNote(''); void load(next);
   };
   const insertAt = (index: number) => {
     chooseOperation('insert'); setDraft(value => ({ ...value, operation: 'insert', insertIndex: index }));
@@ -187,14 +223,42 @@ export default function App() {
     setActivePanel('operations');
   };
   const editAt = (index: number, value: number) => {
-    const params = parseInputs(); if (!params || !Number.isInteger(value) || Math.abs(value) > 1000000) return;
+    const params = parseInputs({ operation: 'define' }, 'index'); if (!params || !Number.isInteger(value) || Math.abs(value) > 1000000) return;
     const values = [...params.values]; values[index] = value;
     prepare({ ...params, operation: 'define', values }, 'Value updated. Try an operation on your edited array.');
   };
   const changeMode = (next: ExperienceMode) => { setMode(next); setPrediction(null); setPlaying(false); if (next === 'explore' && trace && isDefined) setStepIndex(trace.steps.length); };
   const reset = () => {
+    setOperationPosition('index');
     setIsDefined(false); setDefinitionMode('empty'); setValuesText(''); setEdgesText(''); setDraft(lesson.defaults); setPrediction(null); setExperimentNote('');
     void load(lesson.defaults, 'preview');
+  };
+  const previewOperation = () => {
+    const params = parseInputs(); if (!params || !trace || loading) return;
+    setPlaying(false); setPrediction(null); setStepIndex(trace.steps.length);
+    setPreview({ params, label: operationLabel(lesson.id, params.operation ?? 'define', operationPosition), position: operationPosition }); setActivePanel(null);
+  };
+  const restoreHistory = (direction: -1 | 1) => {
+    const snapshot = history.move(direction); if (!snapshot) return;
+    setPreview(null); setFieldErrors({}); setError(null); setPlaying(false); setPrediction(null); setActivePanel(null);
+    setTrace(snapshot.trace); setTraceOperationLabel(snapshot.label); setExecutionId(value => value + 1);
+    setStepIndex(snapshot.defined ? snapshot.trace.steps.length : 1); setIsDefined(snapshot.defined); setDefinitionMode(snapshot.defined ? 'custom' : 'empty');
+    setValuesText(snapshot.state.values.join(', ')); customValues.current = snapshot.state.values.join(', ');
+    const edges = snapshot.state.edges?.map(pair => pair.join('-')).join(', ') ?? ''; setEdgesText(edges); customEdges.current = edges;
+    setDraft(current => ({ ...current, capacity: snapshot.state.capacity, frontIndex: snapshot.state.frontIndex,
+      operation: snapshot.defined ? current.operation === 'define' ? nextOperation(lesson.id) : current.operation : 'define' }));
+  };
+  const shareExample = () => {
+    const params = parseInputs(); const current = history.current.current; const snapshot = current.entries[current.index];
+    if (!params || !snapshot) return;
+    try {
+      setShareLink(makeShareURL(window.location.href, { replay: snapshot.replay, draft: params, position: operationPosition, replayPosition: snapshot.replayPosition }));
+      setShareMessage(''); setActivePanel('share');
+    } catch (failure) { setShareMessage(failure instanceof Error ? failure.message : 'Unable to share this example.'); setShareLink(''); setActivePanel('share'); }
+  };
+  const copyShareLink = async () => {
+    try { await navigator.clipboard.writeText(shareLink); setShareMessage('Link copied.'); }
+    catch { const field = document.querySelector<HTMLInputElement>('[aria-label="Example link"]'); field?.focus(); field?.select(); setShareMessage('Select and copy the link above.'); }
   };
   const toggleTheme = (e: React.MouseEvent<HTMLButtonElement>) => {
     const nextDark = !dark;
@@ -244,11 +308,11 @@ export default function App() {
     { id: 'predict' as const, label: 'Predict', icon: Brain, description: 'Make a prediction, then watch the algorithm explain it.' },
   ];
   const complete = !!trace && stepIndex === trace.steps.length;
-  const operationControls = <OperationForm lesson={lesson} draft={draft} onDraft={setDraft} onOperation={chooseOperation}
-    values={valuesText} onValues={value => { setValuesText(value); customValues.current = value; }}
-    edges={edgesText} onEdges={value => { setEdgesText(value); customEdges.current = value; }}
-    definitionMode={definitionMode} onDefinitionMode={chooseDefinition} isDefined={isDefined}
-    onResetDefinition={reset} loading={loading} onRun={run} />;
+  const operationControls = <OperationForm lesson={lesson} draft={draft} onDraft={next => { setDraft(next); setError(null); setFieldErrors({}); setPreview(null); }} onOperation={chooseOperation}
+    values={valuesText} onValues={value => { setError(null); setFieldErrors({}); setPreview(null); setValuesText(value); customValues.current = value; }}
+    edges={edgesText} onEdges={value => { setError(null); setFieldErrors({}); setPreview(null); setEdgesText(value); customEdges.current = value; }}
+    definitionMode={definitionMode} onDefinitionMode={chooseDefinition} isDefined={isDefined} position={operationPosition} onPosition={position => chooseOperation(draft.operation ?? 'define', position)}
+    errors={fieldErrors} onPreview={previewOperation} onResetDefinition={reset} loading={loading} onRun={run} />;
 
   return <div className="app-surface min-h-screen text-slate-950 dark:text-slate-50">
     <header ref={headerRef} className="app-header sticky top-0 z-30 border-b">
@@ -261,8 +325,6 @@ export default function App() {
           {dark ? <Sun size={24} /> : <Moon size={24} />}
         </button>
       </div>
-      {isDefined && <PlaybackBar key={executionId} trace={trace} stepIndex={stepIndex} playing={playing} loading={loading}
-        locked={!!prediction} frames={frames} onNavigate={navigate} onToggle={togglePlayback} />}
     </header>
 
     <div className="workspace-shell">
@@ -274,11 +336,17 @@ export default function App() {
         <div className="workspace-actions" data-reveal="workspace-actions">
           <button ref={operationsTrigger} type="button" className="play-chip" aria-label="Open operations" aria-haspopup="dialog" aria-expanded={activePanel === 'operations'} aria-controls="operations-panel" onClick={() => { setOperationFocus('[aria-label="Operation"]'); setActivePanel('operations'); }}><SlidersHorizontal size={20} aria-hidden="true" />Operations</button>
           <button ref={learningTrigger} type="button" className="play-chip" aria-label="Open learning tools" aria-haspopup="dialog" aria-expanded={activePanel === 'learning'} aria-controls="learning-panel" onClick={() => setActivePanel('learning')}><BookOpen size={20} aria-hidden="true" /><span className="hidden sm:inline">Learning Tools</span><span className="sm:hidden">Learn</span></button>
+          <div className="workspace-utilities">
+          <div className="workspace-history" role="group" aria-label="Operation history">
+            <button type="button" className="play-icon" aria-label="Undo operation" title="Undo" disabled={!history.canUndo || loading || playing || !!prediction} onClick={() => restoreHistory(-1)}><Undo2 size={24} aria-hidden="true" /></button>
+            <button type="button" className="play-icon" aria-label="Redo operation" title="Redo" disabled={!history.canRedo || loading || playing || !!prediction} onClick={() => restoreHistory(1)}><Redo2 size={24} aria-hidden="true" /></button>
+          </div>
+          <button ref={shareTrigger} type="button" className="play-icon" aria-label="Share example" title="Share Example" disabled={!isDefined || loading || playing || !!prediction} onClick={shareExample}><Share2 size={24} aria-hidden="true" /></button>
+          </div>
         </div>
       </div>
 
-
-
+      {shared.invalid && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">This example link is invalid. The default example is loaded.</p>}
       {error && activePanel !== 'operations' && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       {loading && <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span className="h-2 w-2 animate-pulse rounded-full bg-sage-500" />Preparing your next move…</p>}
       {experimentNote && <p className="flex items-center gap-2 text-sm text-sage-800 dark:text-sage-200"><FlaskConical size={16} />{experimentNote}</p>}
@@ -286,8 +354,10 @@ export default function App() {
 
       {trace && step && <>
         <div className={`grid min-w-0 items-start gap-5 ${showCode ? 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.65fr)]' : ''}`}>
-          <HoverLift reveal="visualization"><LearningCanvas key={lesson.id} trace={trace} step={step} narration={describeStep(trace, stepIndex)}
+          <HoverLift reveal="visualization"><LearningCanvas key={lesson.id} trace={trace} step={step} operationDisplayLabel={traceOperationLabel} preview={preview} onCancelPreview={() => setPreview(null)} onRunPreview={() => { if (preview) void load(preview.params, 'run', null, preview.label, preview.position); }}
             editable={isDefined && complete && !loading && !prediction} onInsert={insertAt} onEdit={editAt} onAction={directAction}
+            playback={isDefined ? <PlaybackBar key={executionId} trace={trace} stepIndex={stepIndex} playing={playing} loading={loading}
+              locked={!!prediction} frames={frames} onNavigate={navigate} onToggle={togglePlayback} /> : undefined}
             toolbar={<button type="button" data-action="toggle-code" className="play-icon code-toggle" aria-label={showCode ? 'Hide Python' : 'Show Python'}
               title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><SquareCode size={24} aria-hidden="true" /></button>} /></HoverLift>
           {showCode && <div className="workspace-sticky min-w-0 lg:sticky">
@@ -301,6 +371,13 @@ export default function App() {
 
     </main>
     </div>
+    <WorkspacePanel id="share-panel" title="Share Example" open={activePanel === 'share'} onClose={() => setActivePanel(null)} trigger={shareTrigger} initialFocus="[aria-label='Example link']">
+      <div className="space-y-4">
+        {shareLink && <><label className="grid gap-2 text-sm">Example Link<input aria-label="Example link" readOnly className="play-input w-full" value={shareLink} onFocus={event => event.currentTarget.select()} /></label>
+        <button type="button" className="algo-primary inline-flex min-h-11 items-center gap-2 rounded-xl px-4" onClick={() => void copyShareLink()}><Copy size={20} aria-hidden="true" />Copy Link</button></>}
+        {shareMessage && <p role="status" className="text-sm">{shareMessage}</p>}
+      </div>
+    </WorkspacePanel>
     <WorkspacePanel id="operations-panel" title="Operations" open={activePanel === 'operations'} onClose={() => setActivePanel(null)} trigger={operationsTrigger} initialFocus={operationFocus}>
       {error && <div role="alert" className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       <div className="space-y-4">
