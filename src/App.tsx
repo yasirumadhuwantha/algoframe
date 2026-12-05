@@ -85,6 +85,15 @@ export default function App() {
   }, [dark]);
   useEffect(() => { writePreference('lesson', lesson.id); }, [lesson.id]);
   useEffect(() => {
+    if (!showCode || !window.matchMedia('(max-width: 1023px)').matches) return;
+    const frame = requestAnimationFrame(() => {
+      const target = codeRef.current?.parentElement ?? codeRef.current;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [showCode]);
+  useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
     const measure = () => document.documentElement.style.setProperty('--app-header-height', `${header.getBoundingClientRect().height}px`);
@@ -360,7 +369,7 @@ export default function App() {
               locked={!!prediction} frames={frames} onNavigate={navigate} onToggle={togglePlayback} /> : undefined}
             toolbar={<button type="button" data-action="toggle-code" className="play-icon code-toggle" aria-label={showCode ? 'Hide Python' : 'Show Python'}
               title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><CodeXml size={24} aria-hidden="true" /></button>} /></HoverLift>
-          {showCode && <div className="workspace-sticky min-w-0 lg:sticky">
+          {showCode && <div className="workspace-sticky min-w-0 lg:sticky" style={{ scrollMarginTop: 'calc(var(--app-header-height, 120px) + 16px)' }}>
             <PythonCodeBox containerRef={codeRef} filename={trace.python_filename} code={trace.python_code}
               activeLine={step.python_line} isOpen={showCode} onToggleOpen={() => setShowCode(value => !value)} sidePanel />
           </div>}

@@ -233,6 +233,7 @@
 
 .workspace-sticky {
   top: calc(var(--app-header-height, 120px) + 16px);
+  scroll-margin-top: calc(var(--app-header-height, 120px) + 16px);
 }
 
 /* Circular wave view transitions */
