@@ -6,7 +6,7 @@ import { WorkspacePanel } from '../web/components/WorkspacePanel';
 import { HoverLift } from '../web/components/HoverLift';
 import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
-import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, SquareCode, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
+import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, CodeXml, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
 import { LearningCanvas } from '../web/components/LearningCanvas';
 import { ComplexityPanel } from '../web/components/ComplexityPanel';
@@ -359,7 +359,7 @@ export default function App() {
             playback={isDefined ? <PlaybackBar key={executionId} trace={trace} stepIndex={stepIndex} playing={playing} loading={loading}
               locked={!!prediction} frames={frames} onNavigate={navigate} onToggle={togglePlayback} /> : undefined}
             toolbar={<button type="button" data-action="toggle-code" className="play-icon code-toggle" aria-label={showCode ? 'Hide Python' : 'Show Python'}
-              title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><SquareCode size={24} aria-hidden="true" /></button>} /></HoverLift>
+              title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><CodeXml size={24} aria-hidden="true" /></button>} /></HoverLift>
           {showCode && <div className="workspace-sticky min-w-0 lg:sticky">
             <PythonCodeBox containerRef={codeRef} filename={trace.python_filename} code={trace.python_code}
               activeLine={step.python_line} isOpen={showCode} onToggleOpen={() => setShowCode(value => !value)} sidePanel />
