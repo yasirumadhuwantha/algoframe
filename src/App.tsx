@@ -6,7 +6,7 @@ import { WorkspacePanel } from '../web/components/WorkspacePanel';
 import { HoverLift } from '../web/components/HoverLift';
 import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
-import { Asterisk, ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, CodeXml, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
+import { ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, CodeXml, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
 import { PythonCodeBox } from '../web/components/PythonCodeBox';
 import { LearningCanvas } from '../web/components/LearningCanvas';
 import { ComplexityPanel } from '../web/components/ComplexityPanel';
@@ -327,7 +327,14 @@ export default function App() {
     <header ref={headerRef} className="app-header sticky top-0 z-30 border-b">
       <div className="header-layout">
         <a href="#workspace" className="app-brand flex items-center gap-3 font-display text-[24px] font-bold tracking-tight sm:text-[28px]">
-          <span className="algo-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14"><Asterisk size={32} /></span>AlgoFrame
+          <span className="algo-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14">
+            <svg viewBox="0 0 64 64" className="h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true">
+              <path d="M31 16L17 46L47 36Z" fill="none" stroke="currentColor" strokeWidth="4.8" strokeLinejoin="round" strokeLinecap="round" />
+              <circle cx="31" cy="16" r="6.5" fill="currentColor" />
+              <circle cx="17" cy="46" r="6.5" fill="currentColor" />
+              <circle cx="47" cy="36" r="6.5" fill="currentColor" />
+            </svg>
+          </span>AlgoFrame
         </a>
         <StructureNav current={lesson.id} onChoose={chooseLesson} />
         <button type="button" className="play-icon header-theme" onClick={toggleTheme} aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}>
