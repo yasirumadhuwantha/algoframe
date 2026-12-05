@@ -524,10 +524,10 @@ button:disabled {
 .diagram-tree-node { display: grid; grid-template-rows: 26px 1fr 25px; width: 96px; height: 104px; }
 .diagram-tree-node .diagram-card-value { align-self: center; padding: 2px; font-size: 18px; }
 .diagram-tree-node .diagram-card-heading { padding-inline: 5px; gap: 2px; }
-.diagram-orb { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; }
-.diagram-orb .diagram-card-heading { justify-content: center; min-height: 24px; padding: 5px 0 1px; border-radius: 0; }
-.diagram-orb .diagram-card-value { padding: 3px 0; font-size: 18px; }
-.diagram-orb .diagram-card-reference { padding: 1px 0 6px; border-radius: 0; }
+.diagram-orb { display: flex; flex-direction: column; width: 96px; height: 96px; border-radius: 50%; overflow: hidden; }
+.diagram-orb .diagram-card-heading { flex: 1 0 auto; align-items: flex-end; justify-content: center; min-height: 24px; padding: 6px 0 3px; border-radius: 0; }
+.diagram-orb .diagram-card-value { flex: 0 0 auto; padding: 3px 0; font-size: 18px; }
+.diagram-orb .diagram-card-reference { flex: 1 0 auto; display: flex; align-items: flex-start; justify-content: center; padding: 3px 0 6px; border-radius: 0; }
 .diagram-orb .diagram-card-reference > span { display: block; max-width: 56px; margin-inline: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .diagram-bucket .diagram-card-value { text-align: left; font-size: 18px; padding: 8px 12px; }
 .diagram-stack-node .diagram-card-value { padding-block: 4px; }

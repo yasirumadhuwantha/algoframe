@@ -2,6 +2,9 @@ import { Activity, Check, Minus } from 'lucide-react';
 import type { SimulationStep, StructureType } from '../types/traceTypes';
 
 /** Read-only state floats above the canvas without reducing its drawing area. */
+const formatLabel = (name: string) =>
+  name.length <= 1 ? name : name.replace(/_/g, ' ').replace(/\b[a-z]/g, char => char.toUpperCase());
+
 export function CanvasState({ step, structure }: { step: SimulationStep; structure: StructureType }) {
   const variables = Object.entries(step.variables ?? {});
   if (!variables.length) return null;
@@ -23,14 +26,14 @@ export function CanvasState({ step, structure }: { step: SimulationStep; structu
       </figcaption>
       <div className="canvas-state-content">
         {arrays.map(([name, values]) => <div key={name} className="canvas-state-array">
-          <span className="canvas-state-label">{name}</span>
-          <ol aria-label={name} className="canvas-state-cells">
+          <span className="canvas-state-label">{formatLabel(name)}</span>
+          <ol aria-label={formatLabel(name)} className="canvas-state-cells">
             {values.map((value, index) => <li key={index} data-variable-cell={name} aria-label={`Index ${index}: ${value ?? 'Empty'}`} title={`Index ${index}`} className={step.variables?.i === index ? 'is-current' : undefined}>{value ?? '∅'}</li>)}
             {!values.length && <li aria-label="Empty sequence" className="is-empty">∅</li>}
           </ol>
         </div>)}
         {!!scalars.length && <dl className="canvas-state-values">{scalars.map(([name, value]) => <div key={name}>
-          <dt className="canvas-state-label">{name}</dt>
+          <dt className="canvas-state-label">{formatLabel(name)}</dt>
           <dd title={String(value ?? 'None')}>{typeof value === 'boolean' ? <><span className="sr-only">{String(value)}</span>{value ? <Check size={18} aria-hidden="true" /> : <Minus size={18} aria-hidden="true" />}</> : value === null ? '∅' : String(value)}</dd>
         </div>)}</dl>}
       </div>
