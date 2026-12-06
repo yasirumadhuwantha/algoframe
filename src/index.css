@@ -813,7 +813,13 @@ details[open] > div { animation: algo-enter 320ms ease-out; }
 .workspace-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .workspace-utilities { display: inline-flex; align-items: center; gap: 8px; }
 .workspace-history { display: inline-flex; gap: 2px; }
-.canvas-view-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 4px 12px; border-bottom: 1px solid var(--glass-rim); background: var(--glass-surface); }
+.canvas-view-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 12px; border-bottom: 1px solid var(--glass-rim); background: var(--glass-surface); }
+.canvas-zoom-tools { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.canvas-step-caption { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 240px; margin: 0; font-size: 13px; line-height: 1.4; color: var(--color-slate-700); }
+.dark .canvas-step-caption { color: var(--color-slate-200); }
+.canvas-step-badge { flex-shrink: 0; padding: 2px 7px; border-radius: 6px; background: rgb(220 78 52 / 0.12); color: var(--color-sage-700); font: 600 11px/1.4 var(--font-mono); }
+.dark .canvas-step-badge { background: rgb(234 94 72 / 0.18); color: var(--color-sage-300); }
+.canvas-step-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .canvas-view-shell { position: relative; }
 .canvas-zoom-value { width: 48px; text-align: center; font: 500 14px var(--font-mono); }
 .canvas-viewport { position: relative; width: 100%; height: clamp(560px, 70dvh, 720px); overflow: auto; padding: 12px; overscroll-behavior: contain auto; touch-action: pan-x pan-y; cursor: grab; }

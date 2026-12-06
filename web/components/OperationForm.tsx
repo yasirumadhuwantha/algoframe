@@ -36,7 +36,7 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
       {name}<input className="play-input w-28" aria-label={name} type="number" step="1" min={min} max={max} required {...attributes(key)}
         value={Number.isFinite(draft[key]) ? draft[key] : ''}
         onChange={e => onDraft({ ...draft, [key]: e.target.value === '' ? NaN : Number(e.target.value) })} />{error(key)}
-      {key === 'insertIndex' && !errors.insertIndex && <span className="field-range">{count || draft.operation === 'insert' ? `Index range: 0–${indexMax}` : 'Empty structure'}</span>}
+      {key === 'insertIndex' && !errors.insertIndex && <span className="field-range">{count || draft.operation === 'insert' ? `Index Range: 0–${indexMax}` : 'Empty Structure'}</span>}
     </label>
   );
   return <form aria-label="Operation controls" noValidate onSubmit={e => { e.preventDefault(); onRun(); }} className="space-y-4">
@@ -54,7 +54,7 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
           {graph && <label className="grid gap-1 text-xs">Initial Edges<input aria-label="Initial Edges" {...attributes('edges')} className="play-input" value={edges} onChange={e => onEdges(e.target.value)} placeholder="0-1, 0-2" />{error('edges')}</label>}
         </div>}
       </div> : null}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700 dark:text-slate-200">Operation
           <Dropdown label="Operation" icon={<Play size={18} />} className="w-full sm:w-64" value={draft.operation ?? 'define'} onChange={onOperation}
             options={operationChoices(lesson, isDefined)} />
@@ -69,11 +69,6 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
         {graph && ['add_edge', 'remove_edge'].includes(draft.operation!) && numeric('To Vertex', 'targetVertex')}
         {indexed && numeric('Position (Index)', 'insertIndex', 0, indexMax)}
         {lesson.id === 'hash_table' && draft.operation === 'insert' && numeric('Associated Value', 'payloadValue')}
-        <button type="submit" disabled={loading} className="algo-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
-          <Play size={16} aria-hidden="true" />{loading ? 'Preparing…' : defining ? 'Create Structure' : 'Run'}
-        </button>
-        {isDefined && <button type="button" onClick={onResetDefinition} className="play-chip" aria-label="Reset structure"><RotateCcw size={14} />Reset</button>}
-        {isDefined && !defining && <button type="button" onClick={onPreview} className="play-chip" aria-label="Preview operation"><Eye size={18} aria-hidden="true" />Preview</button>}
       </div>
       <details ref={custom} className="play-details">
         <summary>Custom Inputs &amp; Capacity</summary>
@@ -84,6 +79,13 @@ export function OperationForm({ lesson, draft, onDraft, onOperation, values, onV
           {lesson.id === 'queue' && numeric('Front Index', 'frontIndex', 0, 31)}
         </div>
       </details>
+      <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+        <button type="submit" disabled={loading} className="algo-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold">
+          <Play size={16} aria-hidden="true" />{loading ? 'Preparing…' : defining ? 'Create Structure' : 'Run'}
+        </button>
+        {isDefined && !defining && <button type="button" onClick={onPreview} className="play-chip" aria-label="Preview operation"><Eye size={18} aria-hidden="true" />Preview</button>}
+        {isDefined && <button type="button" onClick={onResetDefinition} className="play-chip" aria-label="Reset structure"><RotateCcw size={14} />Reset</button>}
+      </div>
     </fieldset>
   </form>;
 }

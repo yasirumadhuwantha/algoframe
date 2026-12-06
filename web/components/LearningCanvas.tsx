@@ -115,7 +115,17 @@ export function LearningCanvas({ trace, step, editable, onInsert, onEdit, onActi
       <button type="button" className="play-chip" aria-label="Run preview" onClick={onRunPreview}>Run</button>
       <button type="button" className="play-icon" aria-label="Cancel preview" onClick={onCancelPreview}><X size={20} aria-hidden="true" /></button>
     </div>}
-    <CanvasViewport stageRef={stageRef} overlay={<CanvasState step={step} structure={kind} />} label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}>
+    <CanvasViewport
+      stageRef={stageRef}
+      overlay={<CanvasState step={step} structure={kind} />}
+      caption={
+        <p data-step-caption className="canvas-step-caption" aria-live="polite">
+          <span className="canvas-step-badge">Line {step.python_line}</span>
+          <span className="canvas-step-text">{step.action_text}</span>
+        </p>
+      }
+      label={`${kind} state ${step.execution_status === 'READY' ? 'at function entry on' : 'after'} line ${step.python_line}`}
+    >
       {transfer && <motion.div key={step.step_index} data-transfer="element-copy" aria-hidden="true" style={{ width: transfer.width, height: transfer.height }} initial={{ left: transfer.fromX, top: transfer.y, opacity: 1, scale: 1 }} animate={{ left: transfer.toX, top: transfer.y, opacity: [1, 1, 0], scale: [1, 1.08, 1] }} transition={{ duration: 0.85, ease: 'easeInOut' }} className="pointer-events-none absolute z-10 flex flex-col items-center justify-center rounded-xl border-2 border-amber-500 bg-amber-100 text-amber-950 shadow-lg dark:bg-amber-950 dark:text-amber-100"><span className="font-mono text-xl font-bold">{transfer.value}</span><span className="text-[12px]">copy →</span></motion.div>}
       {step.nodes.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center gap-3 text-center text-slate-500 dark:text-slate-400"><span className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700"><Plus size={24} /></span><p className="text-sm">A little space for your next idea.</p><p className="text-xs">Try an example, or start with an empty structure.</p>{linked && gap(0)}</div>
         : graph || kind === 'binary_tree' ? <div className="relative mx-auto" style={{ width: graph ? Math.max(340, step.nodes.length * 50) : Math.max(360, step.nodes.length * 70), height: networkHeight }}>

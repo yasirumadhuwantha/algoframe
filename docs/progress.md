@@ -2,6 +2,38 @@
 
 This is the single status and evidence log. [Feature inventory](features.md) defines capability boundaries. Dates use Asia/Colombo time.
 
+## 2026-12-06 — Student UX polish: Operations layout, step caption, complexity tags, quick scenarios, and title-case consistency
+
+### Acceptance criteria
+
+- Standardize `Range` capitalization (`Index Range:`) and remaining field labels (`Empty Structure`).
+- Align inputs and move `Run` / `Preview` / `Reset` into a clean dedicated bottom action bar in `OperationForm.tsx`.
+- Show a visible 1-line step explanation (`Line N` + `step.action_text`) on the canvas toolbar (`[data-step-caption]`).
+- Pair Big-O notations in `ComplexityPanel.tsx` with plain-English student tags (`[data-complexity-plain]`).
+- Surface one-click topic edge-case scenarios (`Try:` bar with `[data-quick-experiment]`) in the main workspace.
+
+### Implementation and decisions
+
+- Updated `web/components/OperationForm.tsx` (`items-start` input alignment, dedicated bottom action bar, `Index Range:` and `Empty Structure` casing).
+- Added `caption` prop to `web/components/CanvasViewport.tsx` and rendered live `[data-step-caption]` in `web/components/LearningCanvas.tsx` with styles in `src/index.css`.
+- Added `plainTimeTag` and `plainSpaceTag` in `web/components/ComplexityPanel.tsx`.
+- Added quick-scenario chips in `src/App.tsx` using `experimentsFor(lesson)` and `data-quick-experiment` so `[data-experiment]` in `Learning Tools` stays unique.
+- Added `tests/browser/step-caption.test.mjs`.
+
+### Actual verification results
+
+| Command / check | Observed result |
+| --- | --- |
+| `node --test tests/browser/step-caption.test.mjs` before implementation | RED: `[data-step-caption]` missing |
+| `node --test tests/browser/step-caption.test.mjs` after implementation | PASS: live caption renders and updates on step advance |
+| `node --test --test-concurrency=1 tests/browser/topics.test.mjs tests/browser/playground.test.mjs` | PASS: `topics.test.mjs` and `playground.test.mjs` (including `real array/list comparison`) passed |
+| `npm.cmd run check` | PASS: typecheck, lint (`tsc --noEmit`), 31 Python engine tests, 22 workflow tests, 4 workspace tests, Vite/esbuild build, 2 HTTP smoke tests |
+
+### Status, files and limits
+
+- VERIFIED within the scope above. Updated `web/components/OperationForm.tsx`, `web/components/CanvasViewport.tsx`, `web/components/LearningCanvas.tsx`, `web/components/ComplexityPanel.tsx`, `src/App.tsx`, `src/index.css`, `tests/browser/step-caption.test.mjs`, and `docs/progress.md`.
+- No commit, push, or deployment was performed.
+
 ## 2026-12-05 — Canvas Ctrl+wheel zoom and fixed canvas frame
 
 ### Acceptance criteria

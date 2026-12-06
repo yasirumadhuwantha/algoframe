@@ -362,6 +362,26 @@ export default function App() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Quick scenarios">
+        <span className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400">
+          <Sparkles size={14} className="text-sage-600 dark:text-sage-400" aria-hidden="true" />
+          Try:
+        </span>
+        {experimentsFor(lesson).map(experiment => (
+          <button
+            key={experiment.id}
+            type="button"
+            data-quick-experiment={experiment.id}
+            disabled={loading}
+            title={experiment.description}
+            onClick={() => prepare(experiment.params, experiment.description)}
+            className="play-chip min-h-8 rounded-full px-3 py-1 text-xs"
+          >
+            {experiment.title}
+          </button>
+        ))}
+      </div>
+
       {shared.invalid && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">This example link is invalid. The default example is loaded.</p>}
       {error && activePanel !== 'operations' && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
       {loading && <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span className="h-2 w-2 animate-pulse rounded-full bg-sage-500" />Preparing your next move…</p>}

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } fro
 import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
 
 const clamp = (value: number) => Math.max(.02, Math.min(2, value));
-export function CanvasViewport({ children, overlay, stageRef, label }: { children: ReactNode; overlay?: ReactNode; stageRef: RefObject<HTMLDivElement | null>; label: string }) {
+export function CanvasViewport({ children, overlay, caption, stageRef, label }: { children: ReactNode; overlay?: ReactNode; caption?: ReactNode; stageRef: RefObject<HTMLDivElement | null>; label: string }) {
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(zoom); zoomRef.current = zoom;
@@ -106,12 +106,15 @@ export function CanvasViewport({ children, overlay, stageRef, label }: { childre
     return () => { stage.removeEventListener('touchstart', start); stage.removeEventListener('touchmove', move); stage.removeEventListener('touchend', end); stage.removeEventListener('touchcancel', end); stage.removeEventListener('wheel', onWheel); };
   }, []);
   return <div className="canvas-view-shell">
-    <div className="canvas-view-tools" role="group" aria-label="Canvas view controls">
-      <button type="button" className="play-icon" aria-label="Fit to View" title="Fit to View" onClick={fit}><Maximize2 size={20} aria-hidden="true" /></button>
-      <button type="button" className="play-icon" aria-label="Zoom out" title="Zoom Out" disabled={zoom <= .02} onClick={() => changeZoom(zoom / 1.2)}><Minus size={20} aria-hidden="true" /></button>
-      <output aria-label="Canvas zoom" className="canvas-zoom-value">{Math.round(zoom * 100)}%</output>
-      <button type="button" className="play-icon" aria-label="Zoom in" title="Zoom In" disabled={zoom >= 2} onClick={() => changeZoom(zoom * 1.2)}><Plus size={20} aria-hidden="true" /></button>
-      <button type="button" className="play-icon" aria-label="Reset canvas view" title="Reset View" onClick={reset}><RotateCcw size={20} aria-hidden="true" /></button>
+    <div className="canvas-view-tools">
+      {caption}
+      <div className="canvas-zoom-tools" role="group" aria-label="Canvas view controls">
+        <button type="button" className="play-icon" aria-label="Fit to View" title="Fit to View" onClick={fit}><Maximize2 size={20} aria-hidden="true" /></button>
+        <button type="button" className="play-icon" aria-label="Zoom out" title="Zoom Out" disabled={zoom <= .02} onClick={() => changeZoom(zoom / 1.2)}><Minus size={20} aria-hidden="true" /></button>
+        <output aria-label="Canvas zoom" className="canvas-zoom-value">{Math.round(zoom * 100)}%</output>
+        <button type="button" className="play-icon" aria-label="Zoom in" title="Zoom In" disabled={zoom >= 2} onClick={() => changeZoom(zoom * 1.2)}><Plus size={20} aria-hidden="true" /></button>
+        <button type="button" className="play-icon" aria-label="Reset canvas view" title="Reset View" onClick={reset}><RotateCcw size={20} aria-hidden="true" /></button>
+      </div>
     </div>
     <div ref={stageRef} data-canvas-stage data-zoom={zoom} className="algo-dot-grid canvas-viewport" tabIndex={0} role="region" aria-label={label}
       onKeyDown={event => {
