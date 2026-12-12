@@ -82,6 +82,15 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
   const lines = code.split('\n');
 
   useEffect(() => {
+    if (!sidePanel || !isOpen || !window.matchMedia('(max-width: 1023px)').matches) return;
+    const frame = requestAnimationFrame(() => {
+      const target = containerRef?.current?.parentElement ?? containerRef?.current;
+      target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, sidePanel, containerRef]);
+
+  useEffect(() => {
     if (isOpen && activeLineRef.current) {
       const line = activeLineRef.current;
       const panel = line.parentElement;

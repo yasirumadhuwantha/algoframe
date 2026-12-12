@@ -32,12 +32,16 @@ test('preview, undo/redo and shared examples preserve real operation state', {ti
 test('canvas fitting, mouse pan, pinch zoom and keyboard pan preserve diagram interaction', {timeout:90000},async()=>withApp(async({browser,ui,click,chooseLesson})=>{
   await browser.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await chooseLesson('doubly_linked_list');await ui(ready);
-  const point=await browser.evaluate(`(()=>{const r=document.querySelector('[data-canvas-stage]').getBoundingClientRect();return{x:r.left+140,y:r.top+40};})()`);
+  // Focus releases the entry reveal before choosing an actual background point.
+  await browser.evaluate(`document.querySelector('[data-canvas-stage]').focus({preventScroll:true})`);
+  await ui(`document.querySelector('[data-canvas-stage]').scrollWidth>document.querySelector('[data-canvas-stage]').clientWidth`);
+  const point=await browser.evaluate(`(()=>{const r=document.querySelector('[data-canvas-stage]').getBoundingClientRect();return{x:r.right-6,y:r.top+6};})()`);
+  assert.ok(await browser.evaluate(`!document.elementFromPoint(${point.x},${point.y})?.closest('button,input,a,summary')`),'The drag must start on the background, outside node controls');
   await browser.call('Input.dispatchMouseEvent',{type:'mouseMoved',...point});
   await browser.call('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
   await browser.call('Input.dispatchMouseEvent',{type:'mouseMoved',x:point.x-70,y:point.y,buttons:1});
   await browser.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:point.x-70,y:point.y,button:'left',clickCount:1});
-  assert.ok(await browser.evaluate(`document.querySelector('[data-canvas-stage]').scrollLeft>0`),'Dragging the background pans the diagram');
+  await ui(`document.querySelector('[data-canvas-stage]').scrollLeft>0`,'Dragging the background pans the diagram');
   await click('[aria-label="Reset canvas view"]');
   await browser.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
   const center=await browser.evaluate(`(()=>{const r=document.querySelector('[data-canvas-stage]').getBoundingClientRect();return{x:r.left+160,y:r.top+50};})()`);

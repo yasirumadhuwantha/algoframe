@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import dotenv from 'dotenv';
 import express from 'express';
+import { apiProtection, validateEvents, record, withSimulationSlot, BusyError } from './server/protection';
 
 dotenv.config();
 
@@ -48,17 +49,18 @@ async function runPythonSimulation(params: {
     : 'singly_linked_list';
 
   const args = ['-m', 'python_engine.cli', '--structure', structure];
+  if (params.values !== undefined && (!Array.isArray(params.values) || params.values.length > 24 || params.values.some(n => !Number.isSafeInteger(n) || Math.abs(n) > 1_000_000))) {
+    throw new Error('Use at most 24 integers between -1000000 and 1000000');
+  }
+  for (const number of [params.insertValue, params.insertIndex, params.capacity, params.payloadValue, params.frontIndex, params.targetVertex]) {
+    if (number !== undefined && (!Number.isSafeInteger(number) || Math.abs(number) > 1_000_000)) throw new Error('Parameters must be integers between -1000000 and 1000000');
+  }
+  if (params.edges !== undefined && (!Array.isArray(params.edges) || params.edges.length > 48 || params.edges.some(edge => !Array.isArray(edge) || edge.length !== 2 || edge.some(n => !Number.isSafeInteger(n) || Math.abs(n) > 1_000_000)))) {
+    throw new Error('Use at most 48 edges, each containing two integer vertices');
+  }
+  if (params.capacity !== undefined && (params.capacity < 1 || params.capacity > 32)) throw new Error('Use capacity between 1 and 32');
   if (params.operation !== undefined) {
     if (typeof params.operation !== 'string' || params.operation.length > 16) throw new Error('Choose a valid operation');
-    if (params.values !== undefined && (!Array.isArray(params.values) || params.values.length > 24 || params.values.some(n => !Number.isSafeInteger(n) || Math.abs(n) > 1_000_000))) {
-      throw new Error('Use at most 24 integers between -1000000 and 1000000');
-    }
-    for (const number of [params.insertValue, params.insertIndex, params.capacity, params.payloadValue, params.frontIndex, params.targetVertex]) {
-      if (number !== undefined && (!Number.isSafeInteger(number) || Math.abs(number) > 1_000_000)) throw new Error('Parameters must be integers between -1000000 and 1000000');
-    }
-    if (params.edges !== undefined && (!Array.isArray(params.edges) || params.edges.length > 48 || params.edges.some(edge => !Array.isArray(edge) || edge.length !== 2 || edge.some(n => !Number.isSafeInteger(n) || Math.abs(n) > 1_000_000)))) {
-      throw new Error('Use at most 48 edges, each containing two integer vertices');
-    }
     args.push('--operation', params.operation);
   }
   if (Array.isArray(params.values) && (params.values.length > 0 || params.operation !== undefined)) {
@@ -79,13 +81,14 @@ async function runPythonSimulation(params: {
   if (params.targetVertex !== undefined) args.push('--target-vertex', String(params.targetVertex));
 
   try {
-    const { stdout } = await execFileAsync('python3', args, {
+    const { stdout } = await withSimulationSlot(() => execFileAsync('python3', args, {
       cwd: projectRoot,
       timeout: 5000,
       maxBuffer: 8 * 1024 * 1024,
-    });
+    }));
     return JSON.parse(stdout);
   } catch (error) {
+    if (error instanceof BusyError) throw error;
     if (params.operation !== undefined) {
       const details = error as { code?: string | number; stderr?: string };
       if (details.code === 2 && details.stderr && !details.stderr.includes('Traceback') && details.stderr.trim().length < 200) {
@@ -100,7 +103,14 @@ async function runPythonSimulation(params: {
 async function createServer() {
   const app = express();
   const httpServer = createHttpServer(app);
-  app.use(express.json());
+  app.disable('x-powered-by');
+  app.use('/api', apiProtection);
+  app.use('/api/telemetry', express.json({ limit: '2kb' }));
+  app.use(express.json({ limit: '100kb' }));
+  app.post('/api/telemetry', (req, res) => {
+    try { for (const event of validateEvents(req.body)) record('client_metric', event); res.json({ ok: true }); }
+    catch { res.status(400).json({ error: 'Use a valid diagnostic batch' }); }
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, engine: 'python3' });
@@ -108,8 +118,9 @@ async function createServer() {
 
   app.post('/api/simulate', async (req, res) => {
     try {
-      const body = req.body ?? {};
-      if (body.operation !== undefined && body.values !== undefined && !Array.isArray(body.values)) {
+      const body = req.body;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Send a JSON object');
+      if (body.values !== undefined && !Array.isArray(body.values)) {
         throw new Error('Initial values must be an array of integers');
       }
       const trace = await runPythonSimulation({
@@ -128,7 +139,8 @@ async function createServer() {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Simulation failed in Python engine';
-      res.status(400).json({ error: message });
+      if (err instanceof BusyError) res.setHeader('Retry-After', '2');
+      res.status(err instanceof BusyError ? 503 : 400).json({ error: message });
     }
   });
 
@@ -161,8 +173,14 @@ async function createServer() {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : 'Simulation failed in Python engine';
-      res.status(400).json({ error: message });
+      if (err instanceof BusyError) res.setHeader('Retry-After', '2');
+      res.status(err instanceof BusyError ? 503 : 400).json({ error: message });
     }
+  });
+
+  app.use('/api', (_req, res) => { res.status(404).json({ error: 'API route not found' }); });
+  app.use((error: { type?: string; status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    res.status(error.type === 'entity.too.large' ? 413 : 400).json({ error: error.type === 'entity.too.large' ? 'Request is too large' : 'Send a valid JSON request' });
   });
 
   const isProd = process.env.NODE_ENV === 'production';

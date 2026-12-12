@@ -1,0 +1,39 @@
+name: Release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Use the installed Chromium for existing CDP tests
+        run: |
+          node --input-type=module -e "import { chromium } from '@playwright/test'; import { appendFileSync } from 'node:fs'; appendFileSync(process.env.GITHUB_ENV, 'BROWSER_EXECUTABLE=' + chromium.executablePath() + '\n');"
+      - run: npm run check:release
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-browser-evidence
+          path: |
+            .local/release-report
+            .local/release-results
+            .local/release-*.png
+            .local/release-metrics-*.json
+          retention-days: 7
+          include-hidden-files: true

@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Maximize2, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Maximize2, Minus, Plus, RotateCcw, CircleHelp, X } from 'lucide-react';
+import { readPreference, writePreference } from '../data/preferences';
 
 const clamp = (value: number) => Math.max(.02, Math.min(2, value));
 export function CanvasViewport({ children, overlay, caption, stageRef, label }: { children: ReactNode; overlay?: ReactNode; caption?: ReactNode; stageRef: RefObject<HTMLDivElement | null>; label: string }) {
   const content = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
+  const [showHint, setShowHint] = useState(() => readPreference('canvasHintDismissed') !== 'true');
   const zoomRef = useRef(zoom); zoomRef.current = zoom;
   const fitMode = useRef(false);
   const [size, setSize] = useState({ width: 1, height: 320, viewport: 1, availableHeight: 320 });
@@ -114,8 +116,11 @@ export function CanvasViewport({ children, overlay, caption, stageRef, label }: 
         <output aria-label="Canvas zoom" className="canvas-zoom-value">{Math.round(zoom * 100)}%</output>
         <button type="button" className="play-icon" aria-label="Zoom in" title="Zoom In" disabled={zoom >= 2} onClick={() => changeZoom(zoom * 1.2)}><Plus size={20} aria-hidden="true" /></button>
         <button type="button" className="play-icon" aria-label="Reset canvas view" title="Reset View" onClick={reset}><RotateCcw size={20} aria-hidden="true" /></button>
+
       </div>
     </div>
+    {!showHint && <button type="button" className="play-icon canvas-help-trigger" aria-label="Canvas navigation help" title="Canvas Navigation Tips" aria-expanded={showHint} onClick={() => setShowHint(value => !value)}><CircleHelp size={20} aria-hidden="true" /></button>}
+    {showHint && <aside id="canvas-navigation-hint" className="canvas-navigation-hint"><p><span className="sm:hidden">Drag to pan. Pinch to zoom.</span><span className="hidden sm:inline">Drag to pan. Pinch or Ctrl / Cmd + scroll to zoom. Use Fit to View to see everything.</span></p><button type="button" className="play-icon" aria-label="Dismiss canvas hint" title="Dismiss Canvas Hint" onClick={() => { setShowHint(false); writePreference('canvasHintDismissed', 'true'); }}><X size={20} aria-hidden="true" /></button></aside>}
     <div ref={stageRef} data-canvas-stage data-zoom={zoom} className="algo-dot-grid canvas-viewport" tabIndex={0} role="region" aria-label={label}
       onKeyDown={event => {
         if (event.target !== event.currentTarget) return;

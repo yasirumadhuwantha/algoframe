@@ -146,12 +146,12 @@ export function LearningCanvas({ trace, step, editable, onInsert, onEdit, onActi
               const width = linkedWidth, pitch = linkedPitch;
               const back = field === 'prev_addr';
               const x1 = 22 + i * pitch + (back ? 0 : width), x2 = 22 + target * pitch + (back ? width : 0);
-              const y = back ? 184 : 160;
+              const y = (back ? 184 : 160) - (compactNodes ? 32 : 0);
               const bend = Math.abs(target - i) > 1 || (back ? target > i : target < i);
               return <motion.path key={`${node.id}-${field}`} data-edge={`${node.id}-${field}`} initial={{ opacity: 0, pathLength: 0 }} animate={{ d: bend ? `M ${x1} ${y} C ${x1} ${y-90}, ${x2} ${y-90}, ${x2} ${y}` : `M ${x1} ${y} L ${x2} ${y}`, opacity: 1, pathLength: 1 }} transition={transition} fill="none" stroke={node.highlight_state === 'active' ? 'var(--diagram-edge-active)' : 'var(--diagram-edge)'} strokeWidth="2" markerEnd={`url(#${markerId})`} />;
             }))}
           </svg>
-          <AnimatePresence>{step.nodes.map((node, i) => <motion.div key={node.id} initial={{ opacity: 0, y: -55 }} animate={{ left: 22 + i * linkedPitch, y: node.lane === 'staging' ? -35 : 0, opacity: 1 }} exit={{ opacity: 0, y: 60 }} transition={transition} className="absolute top-24">
+          <AnimatePresence>{step.nodes.map((node, i) => <motion.div key={node.id} initial={{ opacity: 0, y: -55 }} animate={{ left: 22 + i * linkedPitch, y: node.lane === 'staging' ? -35 : 0, opacity: 1 }} exit={{ opacity: 0, y: 60 }} transition={transition} style={{ top: compactNodes ? 64 : 96 }} className="absolute">
             {editable && <div className="absolute -left-6 top-16">{gap(i)}</div>}
             <button type="button" {...nodeProps(node)} className={`rounded-xl text-left ${selected.includes(node.id) ? 'ring-2 ring-cyan-600 ring-offset-4 dark:ring-offset-slate-900' : ''}`}><LinkedNodeCard node={node} doubly={kind === 'doubly_linked_list'} /></button>
             {i === step.nodes.length - 1 && editable && <div className="absolute -right-8 top-16">{gap(i + 1)}</div>}

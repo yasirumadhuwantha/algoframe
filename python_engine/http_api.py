@@ -7,6 +7,7 @@ Local Express development continues to use the CLI.
 from http.server import BaseHTTPRequestHandler
 import json
 import math
+import time
 from urllib.parse import parse_qs, urlsplit
 
 from .binary_tree import generate_binary_tree_insert_trace
@@ -14,6 +15,7 @@ from .doubly_linked_list import generate_doubly_linked_insert_trace
 from .dynamic_array import generate_dynamic_array_insert_trace
 from .learning import OPERATIONS, generate_learning_trace
 from .singly_linked_list import generate_singly_linked_insert_trace
+from .protection import client_key, check_origin, rate_limit, record, simulation_slots, LimitUnavailable
 
 
 MAX_REQUEST_BYTES = 100 * 1024
@@ -124,13 +126,16 @@ class JsonHandler(BaseHTTPRequestHandler):
         if status == 200 and len(encoded) > MAX_RESPONSE_BYTES:
             status = 400
             encoded = b'{"error":"Trace is too large; use fewer input values"}'
+        self.response_status = status
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(encoded)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if getattr(self, 'retry_after', 0):
+            self.send_header('Retry-After', str(self.retry_after))
         if status == 405:
-            self.send_header("Allow", "GET, POST" if hasattr(self, "do_POST") else "GET")
+            self.send_header("Allow", ", ".join(method for method in ("GET", "POST") if hasattr(self, f"do_{method}")))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(encoded)
@@ -139,17 +144,41 @@ class JsonHandler(BaseHTTPRequestHandler):
         self.send_json({"error": "Method not allowed" if code == 501 else "Request could not be processed"}, 405 if code == 501 else code)
 
     def run_simulation(self, payload_factory):
+        started = time.monotonic()
+        acquired = False
+        status = 200
         try:
+            if not check_origin(self.headers.get('Origin'), self.headers.get('Host')):
+                raise RequestError('Origin is not allowed', 403)
+            self.retry_after = rate_limit(client_key(self.headers, self.client_address[0]), 'simulate', 120)
+            if self.retry_after:
+                raise RequestError('Too many operations. Please wait and try again.', 429)
+            acquired = simulation_slots.acquire(blocking=False)
+            if not acquired:
+                self.retry_after = 2
+                raise RequestError('The simulator is busy. Please try again.', 503)
             self.send_json(simulate(payload_factory()))
         except RequestError as error:
+            status = error.status
             self.send_json({"error": str(error)}, error.status)
         except ValueError as error:
+            status = 400
             # Validation messages come from this boundary or repository examples.
             self.send_json({"error": str(error) if len(str(error)) < 200 else "Check your input values"}, 400)
         except OverflowError:
+            status = 400
             self.send_json({"error": "Use integers between -1000000 and 1000000"}, 400)
+        except LimitUnavailable:
+            status = 503
+            self.retry_after = 5
+            self.send_json({'error': 'The simulator is temporarily unavailable. Please try again.'}, 503)
         except Exception:
+            status = 500
             self.send_json({"error": "Simulation could not be completed"}, 500)
+        finally:
+            if acquired:
+                simulation_slots.release()
+            record('simulation', status=getattr(self, 'response_status', status), duration_ms=round((time.monotonic() - started) * 1000))
 
     def read_payload(self):
         if self.headers.get("Transfer-Encoding"):

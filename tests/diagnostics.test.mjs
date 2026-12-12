@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { startDiagnostics, reportDiagnostic, flushDiagnostics } from '../web/data/diagnostics.ts';
+test('diagnostics honor DNT and session opt-out even when storage is blocked, and send only bounded numeric events',async()=>{
+  const packets=[];
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{doNotTrack:'1'}});
+  globalThis.fetch=async(url,options)=>{packets.push({url,...options});return Response.json({ok:true});};
+  globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+  globalThis.localStorage={getItem(){throw new Error('blocked');}};
+  await startDiagnostics(true);
+  reportDiagnostic('client_error',1);assert.equal(packets.length,0);
+  navigator.doNotTrack='0';window.dispatchEvent(new CustomEvent('algoframe:diagnostics',{detail:{enabled:false}}));
+  reportDiagnostic('client_error',1);assert.equal(packets.length,0);
+  window.dispatchEvent(new CustomEvent('algoframe:diagnostics',{detail:{enabled:true}}));
+  reportDiagnostic('simulation_ms',123.45678);reportDiagnostic('CLS',NaN);flushDiagnostics();
+  assert.equal(packets.length,1);assert.equal(packets[0].url,'/api/telemetry');
+  assert.deepEqual(JSON.parse(packets[0].body),{events:[{name:'simulation_ms',value:123.457}]});
+  assert.equal(packets[0].credentials,'omit');assert.equal(packets[0].referrerPolicy,'no-referrer');
+  await startDiagnostics(false);reportDiagnostic('client_error',1);assert.equal(packets.length,1);
+});

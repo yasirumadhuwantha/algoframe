@@ -14,26 +14,32 @@
     "test:engine": "python -m python_engine.run_tests",
     "test:workflow": "python -m unittest discover -s tests -p \"test_*.py\"",
     "test:smoke": "python -m unittest discover -s tests/integration -p test_server.py",
-    "test:browser": "node --test --test-concurrency=1 tests/browser/cumulative.test.mjs tests/browser/canvas-state.test.mjs tests/browser/canvas-layout.test.mjs tests/browser/diagram-cards.test.mjs tests/browser/define_first.test.mjs tests/browser/playback.test.mjs tests/browser/operation-choices.test.mjs tests/browser/playground.test.mjs tests/browser/preferences.test.mjs tests/browser/reveal.test.mjs tests/browser/theme.test.mjs tests/browser/topics.test.mjs tests/browser/workspace-panels.test.mjs tests/browser/workspace-tools.test.mjs",
+    "test:browser": "node scripts/browser-tests.mjs",
     "test:browser:visual": "node tests/browser/visual-review.mjs",
-    "test:workspace": "node --import tsx --test tests/workspace.test.mjs",
+    "test:workspace": "node --import tsx --test tests/workspace.test.mjs tests/request.test.mjs tests/server-protection.test.mjs tests/diagnostics.test.mjs",
     "test": "npm run test:engine && npm run test:workflow && npm run test:workspace",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:smoke",
-    "chat:backup": "python scripts/chat_backup.py"
+    "chat:backup": "python scripts/chat_backup.py",
+    "test:release": "playwright test",
+    "check:release": "npm run check && npm run test:browser && npm run test:release",
+    "probe": "node scripts/probe.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
     "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3",
-    "motion": "^12.23.24"
+    "web-vitals": "^6.2.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -41,7 +47,6 @@
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

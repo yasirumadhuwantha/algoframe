@@ -1,19 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { requestSimulation, SimulationError } from '../web/data/request';
+import { reportDiagnostic } from '../web/data/diagnostics';
+import { RequestNotice } from '../web/components/RequestNotice';
+import { LaunchHelp } from '../web/components/LaunchHelp';
 import { Dropdown } from '../web/components/Dropdown';
 import { StructureNav } from '../web/components/StructureNav';
 import { WorkspacePanel } from '../web/components/WorkspacePanel';
 import { HoverLift } from '../web/components/HoverLift';
 import { useContentReveal } from '../web/hooks/useContentReveal';
 import { GitHubLink } from '../web/components/GitHubLink';
-import { ArrowRight, BookOpen, Brain, Gauge, Undo2, Redo2, Share2, Copy, SlidersHorizontal, CodeXml, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
-import { PythonCodeBox } from '../web/components/PythonCodeBox';
+import { ArrowRight, BookOpen, Brain, Gauge, CircleHelp, Undo2, Redo2, Share2, Copy, SlidersHorizontal, CodeXml, FlaskConical, Moon, MousePointerClick, Sparkles, Sun, ArrowRightLeft } from 'lucide-react';
+const PythonCodeBox = lazy(() => import('../web/components/PythonCodeBox').then(module => ({ default: module.PythonCodeBox })));
 import { LearningCanvas } from '../web/components/LearningCanvas';
 import { ComplexityPanel } from '../web/components/ComplexityPanel';
 import { OperationForm } from '../web/components/OperationForm';
 import { PlaybackBar } from '../web/components/PlaybackBar';
 import { PredictionCard } from '../web/components/PredictionCard';
-import { ComparisonLab } from '../web/components/ComparisonLab';
+const ComparisonLab = lazy(() => import('../web/components/ComparisonLab').then(module => ({ default: module.ComparisonLab })));
 import { LESSONS } from '../web/data/curriculum';
 import { hasPositionChoices, operationLabel } from '../web/data/operations';
 import type { OperationPosition } from '../web/data/operations';
@@ -25,6 +29,8 @@ import type { Lesson } from '../web/data/curriculum';
 import { conceptFrames, exampleParams, experimentsFor, makePrediction, nextOperation } from '../web/data/playground';
 import type { ExperienceMode, Prediction, StepMode } from '../web/data/playground';
 import type { SimulationParams, SimulationTrace } from '../web/types/traceTypes';
+
+type LoadArgs = [SimulationParams, 'preview' | 'setup' | 'run', 'operations' | 'learning' | 'share' | 'help' | null, string | undefined, OperationPosition];
 
 export default function App() {
   const workspaceRef = useRef<HTMLElement | null>(null);
@@ -53,7 +59,7 @@ export default function App() {
   const [isDefined, setIsDefined] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const [activePanel, setActivePanel] = useState<'operations' | 'learning' | 'share' | null>(null);
+  const [activePanel, setActivePanel] = useState<'operations' | 'learning' | 'share' | 'help' | null>(null);
   const [operationFocus, setOperationFocus] = useState('[aria-label="Operation"]');
   const operationsTrigger = useRef<HTMLButtonElement | null>(null);
   const shareTrigger = useRef<HTMLButtonElement | null>(null);
@@ -69,6 +75,11 @@ export default function App() {
   const [dark, setDark] = useState(() => readPreference('theme') === 'dark');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const retryJob = useRef<LoadArgs | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const [retryAt, setRetryAt] = useState(0);
+  const helpTrigger = useRef<HTMLButtonElement | null>(null);
+  const [guideDismissed, setGuideDismissed] = useState(() => readPreference('quickStartDismissed') === 'true');
   const [experimentNote, setExperimentNote] = useState('');
   const controller = useRef<AbortController | null>(null);
   const codeRef = useRef<HTMLElement | null>(null);
@@ -85,15 +96,6 @@ export default function App() {
   }, [dark]);
   useEffect(() => { writePreference('lesson', lesson.id); }, [lesson.id]);
   useEffect(() => {
-    if (!showCode || !window.matchMedia('(max-width: 1023px)').matches) return;
-    const frame = requestAnimationFrame(() => {
-      const target = codeRef.current?.parentElement ?? codeRef.current;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      target?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [showCode]);
-  useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
     const measure = () => document.documentElement.style.setProperty('--app-header-height', `${header.getBoundingClientRect().height}px`);
@@ -101,15 +103,14 @@ export default function App() {
     measure(); observer.observe(header);
     return () => observer.disconnect();
   }, []);
-  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run', panelToClose: 'operations' | 'learning' | 'share' | null = null, submittedLabel?: string, replayPosition: OperationPosition = 'index') => {
+  const load = useCallback(async (params: SimulationParams, intent: 'preview' | 'setup' | 'run' = 'run', panelToClose: 'operations' | 'learning' | 'share' | 'help' | null = null, submittedLabel?: string, replayPosition: OperationPosition = 'index') => {
     controller.current?.abort();
     const request = new AbortController(); controller.current = request;
-    setLoading(true); setError(null); setFieldErrors({}); setPreview(null); setPlaying(false); setPrediction(null);
+    setLoading(true); setError(null); setRetryable(false); setRetryAt(0); setFieldErrors({});
+    const started = performance.now(); setPreview(null); setPlaying(false); setPrediction(null);
     try {
-      const response = await fetch('/api/simulate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params), signal: request.signal });
-      const data = await response.json() as SimulationTrace & { error?: string };
-      if (!response.ok) throw new Error(data.error || 'Unable to run this operation');
-      if (!data.analysis || data.metadata?.operation !== params.operation || !data.steps?.length) throw new Error('Restart npm run dev to load the updated Python learning API.');
+      const data = await requestSimulation(params, { signal: request.signal });
+      reportDiagnostic('simulation_ms', performance.now() - started);
       if (request.signal.aborted) return false;
       if (panelToClose) setActivePanel(current => current === panelToClose ? null : current);
       const label = submittedLabel ?? operationLabel(params.structure, params.operation ?? 'define');
@@ -137,7 +138,16 @@ export default function App() {
         }));
       }
       return true;
-    } catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'Unable to load the operation'); return false; }
+    } catch (e) {
+      if (!request.signal.aborted) {
+        setError(e instanceof Error ? e.message : 'Unable to load the operation');
+        setRetryable(e instanceof SimulationError && e.retryable);
+        setRetryAt(Date.now() + (e instanceof SimulationError ? e.retryAfter * 1000 : 0));
+        retryJob.current = [params, intent, panelToClose, submittedLabel, replayPosition];
+        reportDiagnostic('simulation_ms', performance.now() - started); reportDiagnostic('simulation_failed', 1);
+      }
+      return false;
+    }
     finally { if (!request.signal.aborted) setLoading(false); }
   }, []);
   useEffect(() => {
@@ -176,7 +186,7 @@ export default function App() {
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, button, summary, [contenteditable="true"]')) return;
+      if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest('input, textarea, select, button, a[href], summary, [contenteditable="true"]')) return;
       if (e.key.toLowerCase() === 'c') { e.preventDefault(); setShowCode(value => !value); }
       else if (trace && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
         e.preventDefault(); navigate(e.key === 'ArrowRight' ? frames.find(index => index > stepIndex) ?? trace.steps.length : [...frames].reverse().find(index => index < stepIndex) ?? 1);
@@ -317,6 +327,7 @@ export default function App() {
     { id: 'predict' as const, label: 'Predict', icon: Brain, description: 'Make a prediction, then watch the algorithm explain it.' },
   ];
   const complete = !!trace && stepIndex === trace.steps.length;
+  const requestNotice = error ? <RequestNotice message={error} busy={loading} retryAt={retryAt} onRetry={retryable ? () => { if (retryJob.current) void load(...retryJob.current); } : undefined} /> : null;
   const operationControls = <OperationForm lesson={lesson} draft={draft} onDraft={next => { setDraft(next); setError(null); setFieldErrors({}); setPreview(null); }} onOperation={chooseOperation}
     values={valuesText} onValues={value => { setError(null); setFieldErrors({}); setPreview(null); setValuesText(value); customValues.current = value; }}
     edges={edgesText} onEdges={value => { setError(null); setFieldErrors({}); setPreview(null); setEdgesText(value); customEdges.current = value; }}
@@ -324,6 +335,7 @@ export default function App() {
     errors={fieldErrors} onPreview={previewOperation} onResetDefinition={reset} loading={loading} onRun={run} />;
 
   return <div className="app-surface min-h-screen text-slate-950 dark:text-slate-50">
+    <a className="skip-link" href="#workspace">Skip to Workspace</a>
     <header ref={headerRef} className="app-header sticky top-0 z-30 border-b">
       <div className="header-layout">
         <a href="#workspace" className="app-brand flex items-center gap-3 font-display text-[24px] font-bold tracking-tight sm:text-[28px]">
@@ -344,7 +356,7 @@ export default function App() {
     </header>
 
     <div className="workspace-shell">
-    <main ref={workspaceRef} id="workspace" className="workspace-main mx-auto max-w-[1280px] scroll-mt-40 space-y-4 px-4 pt-4 pb-24 sm:px-6">
+    <main ref={workspaceRef} tabIndex={-1} id="workspace" className="workspace-main mx-auto max-w-[1280px] scroll-mt-40 space-y-4 px-4 pt-4 pb-24 sm:px-6">
       <div className="workspace-heading">
         <div key={lesson.id} data-reveal="lesson-heading">
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{lesson.title}</h1>
@@ -358,15 +370,13 @@ export default function App() {
             <button type="button" className="play-icon" aria-label="Redo operation" title="Redo" disabled={!history.canRedo || loading || playing || !!prediction} onClick={() => restoreHistory(1)}><Redo2 size={24} aria-hidden="true" /></button>
           </div>
           <button ref={shareTrigger} type="button" className="play-icon" aria-label="Share example" title="Share Example" disabled={!isDefined || loading || playing || !!prediction} onClick={shareExample}><Share2 size={24} aria-hidden="true" /></button>
+
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Quick scenarios">
-        <span className="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400">
-          <Sparkles size={14} className="text-sage-600 dark:text-sage-400" aria-hidden="true" />
-          Try:
-        </span>
+        <button ref={helpTrigger} type="button" className="play-icon quick-start-trigger" aria-label="Open quick start" title="Quick Start & Feedback" aria-haspopup="dialog" aria-controls="help-panel" aria-expanded={activePanel === 'help'} onClick={() => setActivePanel('help')}><CircleHelp size={24} aria-hidden="true" />{!guideDismissed && <span className="help-dot" aria-hidden="true" />}</button>
         {experimentsFor(lesson).map(experiment => (
           <button
             key={experiment.id}
@@ -383,7 +393,7 @@ export default function App() {
       </div>
 
       {shared.invalid && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">This example link is invalid. The default example is loaded.</p>}
-      {error && activePanel !== 'operations' && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+      {activePanel !== 'operations' && requestNotice}
       {loading && <p role="status" className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span className="h-2 w-2 animate-pulse rounded-full bg-sage-500" />Preparing your next move…</p>}
       {experimentNote && <p className="flex items-center gap-2 text-sm text-sage-800 dark:text-sage-200"><FlaskConical size={16} />{experimentNote}</p>}
       {prediction && <PredictionCard key={executionId} prediction={prediction} onContinue={() => { setPrediction(null); setPlaying(true); }} />}
@@ -397,8 +407,8 @@ export default function App() {
             toolbar={<button type="button" data-action="toggle-code" className="play-icon code-toggle" aria-label={showCode ? 'Hide Python' : 'Show Python'}
               title={showCode ? 'Hide Python' : 'Show Python'} aria-expanded={showCode} aria-pressed={showCode} onClick={() => setShowCode(value => !value)}><CodeXml size={24} aria-hidden="true" /></button>} /></HoverLift>
           {showCode && <div className="workspace-sticky min-w-0 lg:sticky" style={{ scrollMarginTop: 'calc(var(--app-header-height, 120px) + 16px)' }}>
-            <PythonCodeBox containerRef={codeRef} filename={trace.python_filename} code={trace.python_code}
-              activeLine={step.python_line} isOpen={showCode} onToggleOpen={() => setShowCode(value => !value)} sidePanel />
+            <Suspense fallback={<p role="status">Loading Python…</p>}><PythonCodeBox containerRef={codeRef} filename={trace.python_filename} code={trace.python_code}
+              activeLine={step.python_line} isOpen={showCode} onToggleOpen={() => setShowCode(value => !value)} sidePanel /></Suspense>
           </div>}
         </div>
 
@@ -407,6 +417,9 @@ export default function App() {
 
     </main>
     </div>
+    <WorkspacePanel id="help-panel" title="Quick Start & Feedback" open={activePanel === 'help'} onClose={() => setActivePanel(null)} trigger={helpTrigger} initialFocus="[data-guide-step]">
+      <LaunchHelp onDone={() => { writePreference('quickStartDismissed', 'true'); setGuideDismissed(true); setActivePanel(null); }} />
+    </WorkspacePanel>
     <WorkspacePanel id="share-panel" title="Share Example" open={activePanel === 'share'} onClose={() => setActivePanel(null)} trigger={shareTrigger} initialFocus="[aria-label='Example link']">
       <div className="space-y-4">
         {shareLink && <><label className="grid gap-2 text-sm">Example Link<input aria-label="Example link" readOnly className="play-input w-full" value={shareLink} onFocus={event => event.currentTarget.select()} /></label>
@@ -415,7 +428,7 @@ export default function App() {
       </div>
     </WorkspacePanel>
     <WorkspacePanel id="operations-panel" title="Operations" open={activePanel === 'operations'} onClose={() => setActivePanel(null)} trigger={operationsTrigger} initialFocus={operationFocus}>
-      {error && <div role="alert" className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200">{error}</div>}
+      {requestNotice}
       <div className="space-y-4">
           <div className="flex flex-wrap gap-3">
             <button type="button" data-action="start-empty" disabled={loading} className="play-chip" onClick={() => prepare({ ...lesson.defaults, operation: 'define' })}>Start Empty</button>
@@ -479,7 +492,7 @@ export default function App() {
           <button type="button" data-action="open-comparison" aria-expanded={showComparison} onClick={() => setShowComparison(value => !value)} className="play-chip">
             <ArrowRightLeft size={16} />{showComparison ? 'Close Comparison' : 'Compare Array vs Linked List'}
           </button>
-          {showComparison && <HoverLift reveal="comparison"><ComparisonLab /></HoverLift>}
+          {showComparison && <HoverLift reveal="comparison"><Suspense fallback={<p role="status">Loading Comparison…</p>}><ComparisonLab /></Suspense></HoverLift>}
         </div>
       </section></HoverLift>
     </WorkspacePanel>

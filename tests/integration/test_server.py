@@ -60,6 +60,36 @@ class ServerSmokeTests(unittest.TestCase):
                         self.assertEqual(response.status, 200)
                         self.assertIn("createRoot", response.read().decode())
 
+                # Verify diagnostics and errors against real development and built HTTP servers.
+                for payload, expected in (({"events": [{"name": "LCP", "value": 100}]}, 200), ({"events": [{"name": "LCP", "value": 100, "url": "private"}]}, 400)):
+                    request = Request(base + "/api/telemetry", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+                    try:
+                        response = urlopen(request, timeout=5)
+                    except HTTPError as error:
+                        response = error
+                    with response:
+                        self.assertEqual(response.status, expected)
+                        self.assertEqual(response.headers.get_content_type(), "application/json")
+                request = Request(base + "/api/simulate", data=b"{}", headers={"Content-Type": "application/json", "Origin": "https://evil.test"})
+                with self.assertRaises(HTTPError) as denied:
+                    urlopen(request, timeout=5)
+                self.assertEqual(denied.exception.code, 403)
+                denied.exception.close()
+                request = Request(base + "/api/simulate", data=b"{", headers={"Content-Type": "application/json"})
+                with self.assertRaises(HTTPError) as invalid:
+                    urlopen(request, timeout=5)
+                self.assertEqual(invalid.exception.code, 400)
+                self.assertEqual(invalid.exception.headers.get_content_type(), "application/json")
+                invalid.exception.close()
+
+                # Legacy routes need the same finite resource limits as learning operations.
+                for payload in ({"structure": "singly_linked_list", "values": list(range(25))}, {"structure": "dynamic_array", "capacity": 33}):
+                    request = Request(base + "/api/simulate", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+                    with self.assertRaises(HTTPError) as oversized:
+                        urlopen(request, timeout=5)
+                    self.assertEqual(oversized.exception.code, 400)
+                    oversized.exception.close()
+
                 for structure in ("singly_linked_list", "doubly_linked_list", "dynamic_array", "binary_tree"):
                     with self.subTest(mode=script, structure=structure):
                         request = Request(base + "/api/simulate", method="POST",
@@ -76,6 +106,13 @@ class ServerSmokeTests(unittest.TestCase):
                     trace = json.load(response)
                 values = [node["val"] for node in trace["steps"][-1]["nodes"] if node["val"] is not None]
                 self.assertEqual(values, [10, 99, 20])
+
+                for payload in ([], None):
+                    request = Request(base + "/api/simulate", data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+                    with self.assertRaises(HTTPError) as invalid:
+                        urlopen(request, timeout=5)
+                    self.assertEqual(invalid.exception.code, 400)
+                    invalid.exception.close()
 
                 # Empty input must stay empty, and operation must reach the Python engine.
                 for payload, expected in (

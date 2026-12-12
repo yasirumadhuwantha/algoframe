@@ -1,4 +1,4 @@
-type Preference = 'theme' | 'lesson';
+type Preference = 'theme' | 'lesson' | 'stateCollapsed' | 'quickStartDismissed' | 'canvasHintDismissed' | 'diagnostics';
 
 export function readPreference(name: Preference): string | null {
   try { return localStorage.getItem(`algoframe.${name}`); }
