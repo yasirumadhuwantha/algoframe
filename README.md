@@ -6,6 +6,8 @@ An interactive data structures and algorithms learning lab, adapted from a third
 
 Requirements: Node.js 22.12+ (or 20.19+) and Python 3.11+. Check `python3 --version` for the server and `python --version` for tests.
 
+For dependency updates and release validation, use Node.js 22 with npm 10, matching CI. Verify a clean `npm ci` on Linux after lockfile changes; a successful Windows install with a newer npm does not establish cloud compatibility. Keep required peers in the lockfile, including peers of optional platform packages.
+
 ```sh
 npm ci
 npm run dev

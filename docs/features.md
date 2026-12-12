@@ -39,7 +39,7 @@ Status and dated evidence live only in [the progress record](progress.md). This 
 | P33 | Optional guidance and unobstructed state | Requested-only three-step help, issue link, dismissible/reopenable camera hints, persistent compact Live State and keyboard controls |
 | P34 | Search and sharing metadata | Accurate full-product descriptions, canonical homepage, robots/sitemap and a theme-matched 1200 x 630 social image |
 | P35 | Private runtime diagnostics and API protection | Production numeric-only performance/error batches, DNT/opt-out, strict bounded HTTP schemas, structured logs, per-instance rates/concurrency and optional shared atomic limits |
-| W05 | Complete release gate | Discover every browser regression, check the production build on Chromium/Firefox/WebKit and phone emulations, preserve failure evidence and automate CI; remote deployment enforcement and physical-device checks remain explicit |
+| W05 | Complete release gate | Check required lockfile peer resolution, discover every browser regression, check the production build on Chromium/Firefox/WebKit and phone emulations, preserve failure evidence and automate CI; remote deployment enforcement and physical-device checks remain explicit |
 | W01 | Reusable development instructions | Concise root rules; separate project context; discoverable TDD, planning, UI, security/cleanup, and explicit-push skills; summary maintained |
 | W02 | Aggregate quality gate | Existing scripts preserved; typecheck, existing lint, engine/workflow/workspace tests, and build run sequentially and propagate failure |
 | W03 | Conversation-local backup | Only active conversation visible text; internal records excluded; ignored local output; identity, privacy, failure, and live snapshot verification |
