@@ -338,9 +338,9 @@ export default function App() {
     <a className="skip-link" href="#workspace">Skip to Workspace</a>
     <header ref={headerRef} className="app-header sticky top-0 z-30 border-b">
       <div className="header-layout">
-        <a href="#workspace" className="app-brand flex items-center gap-3 font-display text-[24px] font-bold tracking-tight sm:text-[28px]">
-          <span className="algo-primary flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14">
-            <svg viewBox="0 0 64 64" className="h-9 w-9 sm:h-11 sm:w-11" aria-hidden="true">
+        <a href="#workspace" className="app-brand flex items-center gap-3 font-display text-[22px] font-bold tracking-tight sm:text-[24px]">
+          <span className="algo-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+            <svg viewBox="0 0 64 64" className="h-8 w-8" aria-hidden="true">
               <path d="M31 16L17 46L47 36Z" fill="none" stroke="currentColor" strokeWidth="4.8" strokeLinejoin="round" strokeLinecap="round" />
               <circle cx="31" cy="16" r="6.5" fill="currentColor" />
               <circle cx="17" cy="46" r="6.5" fill="currentColor" />
@@ -444,7 +444,7 @@ export default function App() {
         <p className="text-sm text-slate-600 dark:text-slate-300">{lesson.description}</p>
         <div className="mt-5 space-y-6">
           <section aria-label="Learning mode" className="space-y-3">
-            <h3 className="font-display text-base font-semibold">Learning Mode</h3>
+            <h3 className="font-display text-lg font-semibold">Learning Mode</h3>
             <div className="flex flex-wrap gap-2">
               {modes.map(item => <button type="button" key={item.id} data-mode={item.id} aria-pressed={mode === item.id}
                 onClick={() => changeMode(item.id)} className={`play-chip ${mode === item.id ? 'algo-selected' : ''}`}>
@@ -476,7 +476,7 @@ export default function App() {
           </details>}
 
           <section aria-label="Experiments" className="space-y-3">
-            <h3 className="flex items-center gap-2 font-display text-base font-semibold"><FlaskConical size={18} />Experiments</h3>
+            <h3 className="flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} />Experiments</h3>
             <p className="text-sm text-slate-600 dark:text-slate-300">Each experiment replaces the current example.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {experimentsFor(lesson).map(experiment => <HoverLift key={experiment.id} disabled={loading} reveal="experiment"><button type="button" data-experiment={experiment.id} disabled={loading}

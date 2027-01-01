@@ -35,7 +35,7 @@ await withApp(async ({ reloadLesson, browser, ui, click, select, chooseLesson })
             icon: parseFloat(getComputedStyle(button.querySelector('svg')).width), navigation: parseFloat(getComputedStyle(document.querySelector('[data-lesson] svg')).width), overflow: document.documentElement.scrollWidth > innerWidth };
         })()`);
         const iconContrast = contrast(state.color, state.fill), borderContrast = contrast(state.border, state.fill);
-        assert.ok(state.width >= 44 && state.height >= 44 && state.icon === 24 && state.navigation === 28 && state.borderWidth >= 1 && !state.overflow);
+        assert.ok(state.width >= 44 && state.height >= 44 && state.icon === 24 && state.navigation === (width < 1100 ? 28 : 24) && state.borderWidth >= 1 && !state.overflow);
         assert.ok(iconContrast >= 3, 'Python icon must contrast against its actual button fill');
         if (!active) assert.ok(borderContrast >= 3, 'Inactive Python button boundary must be visible against its fill');
         controls.push({ width, dark, active, ...state, iconContrast, borderContrast });

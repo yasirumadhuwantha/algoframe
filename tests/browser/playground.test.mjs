@@ -9,9 +9,9 @@ test('desktop structure navigation is centered between corner controls without a
   assert.equal(await browser.evaluate(`document.querySelectorAll('${nav} [data-lesson]').length`),8);
   assert.equal(await browser.evaluate(`[...document.querySelectorAll('${nav} [data-lesson] span')].filter(e=>e.checkVisibility()).length`),8,'Every desktop navigation item must have a visible label');
   assert.equal(await browser.evaluate(`document.querySelectorAll('.structure-rail').length`),0,'The sidebar must be removed');
-  const layout=await browser.evaluate(`(() => { const brand=document.querySelector('.app-brand').getBoundingClientRect(), theme=document.querySelector('button[aria-label*="theme"]').getBoundingClientRect(), nav=document.querySelector('${nav}').getBoundingClientRect(); return {brandLeft:brand.left,themeRight:theme.right,navCenter:nav.left+nav.width/2,width:document.documentElement.clientWidth,gutter:parseFloat(getComputedStyle(document.querySelector('.workspace-shell')).paddingLeft)}; })()`);
+  const layout=await browser.evaluate(`(() => { const brand=document.querySelector('.app-brand').getBoundingClientRect(), theme=document.querySelector('button[aria-label*="theme"]').getBoundingClientRect(), nav=document.querySelector('${nav}').getBoundingClientRect(); return {brandLeft:brand.left,brandRight:brand.right,themeLeft:theme.left,themeRight:theme.right,navCenter:nav.left+nav.width/2,width:document.documentElement.clientWidth,gutter:parseFloat(getComputedStyle(document.querySelector('.workspace-shell')).paddingLeft)}; })()`);
   assert.ok(layout.brandLeft<=24 && layout.themeRight>=layout.width-24);
-  assert.ok(Math.abs(layout.navCenter-layout.width/2)<=2);
+  assert.ok(Math.abs(layout.navCenter-(layout.brandRight+layout.themeLeft)/2)<=2,'Single-row navigation must be centered in the available space between brand and theme control');
   assert.equal(layout.gutter,0,'The removed sidebar must not reserve workspace width');
   await chooseLesson('queue');
   await ui(`document.querySelector('h1')?.textContent==='Queues'`);

@@ -171,7 +171,7 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
 
       {/* Code Lines */}
       {isOpen && (
-        <div className={`${sidePanel ? 'max-h-[500px] lg:max-h-[580px]' : 'max-h-[340px]'} overflow-auto bg-white py-2 font-mono text-sm leading-6 dark:bg-slate-950/60`}>
+        <div className={`${sidePanel ? 'max-h-[500px] lg:max-h-[580px]' : 'max-h-[340px]'} overflow-auto bg-white py-2 font-mono text-base leading-6 dark:bg-slate-950/60`}>
           {lines.map((line, index) => {
             const lineNumber = index + 1;
             const isActive = lineNumber === activeLine;
@@ -201,7 +201,7 @@ export const PythonCodeBox: React.FC<PythonCodeBoxProps> = ({
                   )}
                   <span>{lineNumber}</span>
                 </span>
-                <pre className="whitespace-pre font-mono text-sm">
+                <pre className="whitespace-pre font-mono text-base">
                   {renderTokenizedLine(line)}
                 </pre>
               </div>
